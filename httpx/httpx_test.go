@@ -100,7 +100,7 @@ func TestRecorderKeepsStatusAndFlush(t *testing.T) {
 		t.Fatalf("记录不对：%d / %d", recorder.status, recorder.bytes)
 	}
 	if !inner.Flushed {
-		t.Fatal("Flush 没有透传下去，SSE 会被缓冲")
+		t.Fatal("Flush 没有透传下去，响应会被缓冲")
 	}
 	if strings.Count(inner.Body.String(), "hello") != 1 {
 		t.Fatalf("body = %q", inner.Body.String())

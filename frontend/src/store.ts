@@ -28,7 +28,6 @@ export const state = reactive({
   snapshot: null as Snapshot | null,
   messages: [] as Message[],
   stream: 'connecting' as StreamState,
-  lastFrameAt: 0,
   streamInterval: 0,
   notice: null as { message: string; tone: NoticeTone } | null,
   refreshing: false,
@@ -127,7 +126,6 @@ async function pollOnce(): Promise<void> {
   inFlight = true
   try {
     const [snapshot, frame] = await Promise.all([api.fetchStatus(), api.listMessages()])
-    state.lastFrameAt = Date.now()
     if (snapshot) applyPayload(snapshot)
     applyMessages(frame)
     state.stream = 'live'
@@ -264,7 +262,6 @@ export async function refreshStatus(): Promise<void> {
       showNotice(t('notice.noSnapshot'), 'bad')
       return
     }
-    state.lastFrameAt = Date.now()
     applyPayload(payload)
     showNotice(t('notice.refreshed'), 'ok')
   } catch (error) {
@@ -279,7 +276,6 @@ export async function reloadConfig(): Promise<void> {
   state.reloading = true
   try {
     const payload = await api.reload()
-    state.lastFrameAt = Date.now()
     if (payload.snapshot) applyPayload(payload.snapshot)
     showNotice(t('notice.reloadOk', { message: payload.message ?? '', count: payload.reloadCount ?? 0 }), 'ok')
   } catch (error) {

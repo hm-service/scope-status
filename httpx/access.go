@@ -37,7 +37,7 @@ func (l *AccessLog) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// recorder 记下状态码与字节数；SSE 要能 Flush，所以把 Flusher 透传下去。
+// recorder 记下状态码与字节数；大文件响应要能 Flush，所以实现 Flusher。
 type recorder struct {
 	http.ResponseWriter
 	status int
@@ -60,5 +60,3 @@ func (r *recorder) Flush() {
 		flusher.Flush()
 	}
 }
-
-func (r *recorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }

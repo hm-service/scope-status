@@ -97,9 +97,7 @@ services:
 }
 
 type snapshotPayload struct {
-	Title    string  `json:"title"`
-	Reused   bool    `json:"reused"`
-	Duration float64 `json:"durationMs"`
+	Title    string `json:"title"`
 	Services []struct {
 		Name       string            `json:"name"`
 		Host       string            `json:"host"`
@@ -109,20 +107,6 @@ type snapshotPayload struct {
 		LatencyMs  *float64          `json:"latencyMs"`
 		Properties map[string]string `json:"properties"`
 	} `json:"services"`
-	ServicesGroups []struct {
-		ID     string `json:"id"`
-		Label  string `json:"label"`
-		Total  int    `json:"total"`
-		Online int    `json:"online"`
-	} `json:"servicesGroups"`
-	ServicesSummary struct {
-		Total   int `json:"total"`
-		Online  int `json:"online"`
-		Offline int `json:"offline"`
-	} `json:"servicesSummary"`
-	LinksSummary struct {
-		Total int `json:"total"`
-	} `json:"linksSummary"`
 }
 
 func TestStatusSnapshot(t *testing.T) {
@@ -137,14 +121,8 @@ func TestStatusSnapshot(t *testing.T) {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 	payload := decode[snapshotPayload](t, response.body)
-	if payload.Title != "测试看板" || payload.Reused {
-		t.Fatalf("快照元信息不对：%+v", payload)
-	}
-	if payload.ServicesSummary.Total != 1 || payload.ServicesSummary.Online != 1 || payload.ServicesSummary.Offline != 0 {
-		t.Fatalf("概览不对：%+v", payload.ServicesSummary)
-	}
-	if len(payload.ServicesGroups) != 1 || payload.ServicesGroups[0].Label != "服务" || payload.ServicesGroups[0].Online != 1 {
-		t.Fatalf("分组不对：%+v", payload.ServicesGroups)
+	if payload.Title != "测试看板" {
+		t.Fatalf("标题不对：%+v", payload)
 	}
 	service := payload.Services[0]
 	if !service.Online || service.LatencyMs == nil || service.Protocol != "tcp" {
@@ -154,13 +132,12 @@ func TestStatusSnapshot(t *testing.T) {
 		t.Fatalf("属性不对：%+v", service.Properties)
 	}
 
-	forced := decode[snapshotPayload](t, call(t, env, http.MethodGet, "/api/status?force=1", "").body)
-	if forced.Reused {
-		t.Fatal("强制探测不该算复用")
+	if forced := call(t, env, http.MethodGet, "/api/status?force=1", ""); forced.status != http.StatusOK {
+		t.Fatalf("强制探测 = %d（%s）", forced.status, forced.body)
 	}
 }
 
-// 有 SSE 循环但还没有第一帧时，/api/status 回 204，让前端等推送。
+// 有定时循环但还没有第一帧时，/api/status 回 204，让前端等下一轮。
 func TestStatusWithoutSnapshotReturns204(t *testing.T) {
 	env := testenv.NewWith(t, sourceWith(listenTCP(t)), testenv.Options{StreamInterval: time.Minute})
 	response := call(t, env, http.MethodGet, "/api/status", "")
@@ -248,9 +225,6 @@ func findMessage(t *testing.T, payload messagesPayload, id string) messageView {
 
 type messagesPayload struct {
 	Messages []messageView `json:"messages"`
-	Summary  struct {
-		Total int `json:"total"`
-	} `json:"summary"`
 }
 
 func TestMessageLifecycle(t *testing.T) {
@@ -269,8 +243,8 @@ func TestMessageLifecycle(t *testing.T) {
 	}
 
 	list := decode[messagesPayload](t, call(t, env, http.MethodGet, "/api/messages", "").body)
-	if list.Summary.Total != 1 || len(list.Messages) != 1 {
-		t.Fatalf("列表概览不对：%+v", list.Summary)
+	if len(list.Messages) != 1 {
+		t.Fatalf("列表条数不对：%d", len(list.Messages))
 	}
 	listed := findMessage(t, list, message.ID)
 	if listed.Text == nil || *listed.Text != "你好 world" {

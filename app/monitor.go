@@ -72,18 +72,18 @@ func (m *Monitor) Current() *core.Snapshot {
 // Snapshot 返回共享快照；还没有快照时返回 nil（HTTP 层回 204）。
 //
 // 有定时探测循环时快照一直算新，请求恒定时间返回；STREAM_INTERVAL=0 时才按需探一次。
-func (m *Monitor) Snapshot(force bool) (*core.Snapshot, bool, error) {
+func (m *Monitor) Snapshot(force bool) (*core.Snapshot, error) {
 	if !force && m.streamInterval > 0 {
 		if current := m.Current(); current != nil {
-			return current, true, nil
+			return current, nil
 		}
-		return nil, false, nil
+		return nil, nil
 	}
 	snapshot, err := m.Refresh()
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
-	return snapshot, false, nil
+	return snapshot, nil
 }
 
 // Refresh 探一次，更新共享快照并推给所有订阅者；同一时刻的并发调用共用一次探测。
@@ -241,7 +241,6 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 	}
 
 	services := make([]core.ServiceStatus, len(source.Services))
-	servicesOnline := 0
 	for index, service := range source.Services {
 		result := serviceResults[index]
 		status := core.ServiceStatus{
@@ -251,14 +250,10 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 			Detail:    result.Detail,
 			Status:    result.Status,
 		}
-		if status.Online {
-			servicesOnline++
-		}
 		services[index] = status
 	}
 
 	links := make([]core.LinkStatus, len(source.Links))
-	linksOnline := 0
 	for index, link := range source.Links {
 		result := linkResults[index]
 		status := core.LinkStatus{
@@ -269,24 +264,17 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 			Status:     result.Status,
 			FaviconURL: m.favicons.For(link.URL),
 		}
-		if status.Online {
-			linksOnline++
-		}
 		links[index] = status
 	}
 
 	return &core.Snapshot{
-		Title:           source.Title,
-		TitleKey:        source.TitleKey,
-		GeneratedAt:     time.Now(),
-		DurationMs:      float64(time.Since(started).Microseconds()) / 1000,
-		Reloadable:      m.sourcePath != "",
-		ReloadCount:     m.ReloadCount(),
-		StreamInterval:  m.streamInterval.Seconds(),
-		Services:        services,
-		ServicesGroups:  core.GroupServices(source, services),
-		ServicesSummary: core.NewSummary(len(services), servicesOnline),
-		Links:           links,
-		LinksSummary:    core.NewSummary(len(links), linksOnline),
+		Title:       source.Title,
+		TitleKey:    source.TitleKey,
+		GeneratedAt: time.Now(),
+		DurationMs:  float64(time.Since(started).Microseconds()) / 1000,
+		Reloadable:  m.sourcePath != "",
+		ReloadCount: m.ReloadCount(),
+		Services:    services,
+		Links:       links,
 	}, nil
 }

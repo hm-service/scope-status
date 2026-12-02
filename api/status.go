@@ -40,7 +40,7 @@ type reloadView struct {
 // GET /api/status：无参数时直接给共享快照（恒定时间），?force=1 强制探一次。
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	force := isTruthy(r.URL.Query().Get("force"))
-	snapshot, reused, err := s.opts.App.Monitor.Snapshot(force)
+	snapshot, err := s.opts.App.Monitor.Snapshot(force)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -49,7 +49,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, SnapshotView(snapshot, langOf(r), reused))
+	httpx.JSON(w, http.StatusOK, SnapshotView(snapshot, langOf(r)))
 }
 
 // GET|POST /api/reload：重读数据目录里的配置，按新配置探一轮，都成功才算重载完成。
@@ -66,7 +66,7 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 		Services: len(source.Services), Links: len(source.Links),
 		ReloadCount: s.opts.App.Monitor.ReloadCount(),
 		SourcePath:  s.opts.App.Monitor.SourcePath(),
-		Snapshot:    SnapshotView(snapshot, lang, false),
+		Snapshot:    SnapshotView(snapshot, lang),
 	})
 }
 

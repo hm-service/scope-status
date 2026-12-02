@@ -78,11 +78,8 @@ func TestRefreshBuildsSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("探测失败：%v", err)
 	}
-	if snapshot.ServicesSummary.Total != 2 || snapshot.ServicesSummary.Online != 1 || snapshot.ServicesSummary.Offline != 1 {
-		t.Fatalf("概览不对：%+v", snapshot.ServicesSummary)
-	}
-	if len(snapshot.ServicesGroups) != 1 || snapshot.ServicesGroups[0].Category.ID != "service" || snapshot.ServicesGroups[0].Online != 1 {
-		t.Fatalf("分组不对：%+v", snapshot.ServicesGroups)
+	if len(snapshot.Services) != 2 {
+		t.Fatalf("服务数 = %d", len(snapshot.Services))
 	}
 	if !snapshot.Services[0].Online || snapshot.Services[0].LatencyMs == nil {
 		t.Fatalf("第一个服务应该通：%+v", snapshot.Services[0])
@@ -118,25 +115,31 @@ func TestSnapshotReuseDependsOnStreamLoop(t *testing.T) {
 	source := tcpSource(t, live)
 
 	looping := NewMonitor(source, "", time.Minute)
-	if snapshot, reused, err := looping.Snapshot(false); snapshot != nil || reused || err != nil {
-		t.Fatalf("还没有第一帧时应该回 204 语义：%+v reused=%v err=%v", snapshot, reused, err)
+	if snapshot, err := looping.Snapshot(false); snapshot != nil || err != nil {
+		t.Fatalf("还没有第一帧时应该回 204 语义：%+v err=%v", snapshot, err)
 	}
 	if _, err := looping.Refresh(); err != nil {
 		t.Fatalf("探测失败：%v", err)
 	}
-	if _, reused, err := looping.Snapshot(false); err != nil || !reused {
-		t.Fatalf("有循环时应该复用快照：reused=%v err=%v", reused, err)
+	first, err := looping.Snapshot(false)
+	if err != nil || first == nil {
+		t.Fatalf("有快照后应该直接返回：%+v err=%v", first, err)
 	}
-	if _, reused, err := looping.Snapshot(true); err != nil || reused {
-		t.Fatalf("强制探测不该算复用：reused=%v err=%v", reused, err)
+	again, err := looping.Snapshot(false)
+	if err != nil || again != first {
+		t.Fatalf("有循环时应该复用同一份快照")
+	}
+	if forced, err := looping.Snapshot(true); err != nil || forced == first {
+		t.Fatalf("强制探测应该真探一次：%+v err=%v", forced, err)
 	}
 
 	onDemand := NewMonitor(source, "", 0)
-	if _, _, err := onDemand.Snapshot(false); err != nil {
+	decoded, err := onDemand.Snapshot(false)
+	if err != nil || decoded == nil {
 		t.Fatalf("没有循环时按需探测：%v", err)
 	}
-	if _, reused, err := onDemand.Snapshot(false); err != nil || reused {
-		t.Fatalf("没有循环时每次都要真探：reused=%v err=%v", reused, err)
+	if second, err := onDemand.Snapshot(false); err != nil || second == decoded {
+		t.Fatalf("没有循环时每次都要真探：err=%v", err)
 	}
 }
 

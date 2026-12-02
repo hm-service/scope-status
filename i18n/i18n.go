@@ -70,12 +70,8 @@ const (
 	KeyProbeMethod        Key = "probe.error.method"
 	KeyProbeProtocol      Key = "probe.error.protocol"
 	KeyDetailTCPTimeout   Key = "probe.detail.tcp-timeout"
-	KeyDetailTCPFailed    Key = "probe.detail.tcp-failed"
 	KeyDetailTCPRefused   Key = "probe.detail.tcp-refused"
 	KeyDetailTCPOK        Key = "probe.detail.tcp-ok"
-	KeyDetailHTTPStatus   Key = "probe.detail.http-status"
-	KeyDetailHTTPTimeout  Key = "probe.detail.http-timeout"
-	KeyDetailHTTPFailed   Key = "probe.detail.http-failed"
 	KeyDetailUDPNoReply   Key = "probe.detail.udp-no-reply"
 	KeyDetailUDPRefused   Key = "probe.detail.udp-refused"
 	KeyDetailUDPBytes     Key = "probe.detail.udp-bytes"
@@ -95,7 +91,6 @@ const (
 	KeyMessageDeleted        Key = "messages.error.deleted"
 	KeyMessageNameMissing    Key = "messages.error.name-missing"
 	KeyMessageNameInvalid    Key = "messages.error.name-invalid"
-	KeyMessageEmpty          Key = "messages.error.empty"
 	KeyMessageTitleRequired  Key = "messages.error.title-required"
 	KeyMessageAttsNotArray   Key = "messages.error.attachments-not-array"
 	KeyMessageSHABad         Key = "messages.error.sha-invalid"
@@ -116,7 +111,6 @@ const (
 	KeyMessageFileUpdatedAt  Key = "messages.error.file-updated-at"
 	KeyMessageBodyTooBig     Key = "messages.error.body-too-big"
 	KeyMessageBodyType       Key = "messages.error.body-type"
-	KeyMessageSinceInvalid   Key = "messages.error.since-invalid"
 )
 
 // HTTP 层。
@@ -128,7 +122,6 @@ const (
 	KeyHTTPTokenBad         Key = "http.error.token-bad"
 	KeyHTTPAuthRequired     Key = "http.error.auth-required"
 	KeyHTTPInternal         Key = "http.error.internal"
-	KeyHTTPNoFlush          Key = "http.error.no-flush"
 	KeyHTTPBusy             Key = "http.error.busy"
 	KeyHTTPMethodNotAllowed Key = "http.error.method-not-allowed"
 	KeyReloadOK             Key = "reload.message"

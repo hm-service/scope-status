@@ -94,7 +94,7 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
 | `GET`        | `/api/status?force=1`                   | 强制探一次再回                                               |
 | `POST` `GET` | `/api/reload`                           | 重读 `<DATA_DIR>/source.yaml`，成功则立刻探一次              |
 | `GET`        | `/api/stats`                           | 运维诊断：进程内部状态与计数（探针不吐这些，别当健康检查用） |
-| `GET`        | `/api/messages`                         | 未删除公告列表（标题、正文、附件都是完整内容）；`?since=<Unix 毫秒>` 只要「最近一次活动」晚于该时刻的 |
+| `GET`        | `/api/messages`                         | 未删除公告列表（标题、正文、附件都是完整内容）               |
 | `POST`       | `/api/messages`                         | 新建；`201`                                                  |
 | `GET`        | `/api/messages/{id}`                    | 看一条                                                       |
 | `PATCH`      | `/api/messages/{id}`                    | 改标题 / 正文 / 附件                                         |
@@ -106,7 +106,7 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
 | `GET`        | `/`、`/auth` 及其余路径                 | 内嵌前端产物；`/auth` 映射到 `auth.html`；未知 `/api/*` 回 `404` JSON |
 
 `POST /api/reload` 成功时回 `{ok, message, services, links, reloadCount, sourcePath, snapshot}`：
-`message` 是服务端按 `Accept-Language` 渲染好的一句提示，`snapshot` 就是下面那份快照（`reused: false`）。
+`message` 是服务端按 `Accept-Language` 渲染好的一句提示，`snapshot` 就是下面那份快照。
 失败时回 `500`，`detail` 就是配置校验的报错原文，旧配置继续生效。
 
 服务端渲染的文案（探测 `detail`、错误正文）按**请求**的 `Accept-Language` 决定；
@@ -118,10 +118,8 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
 {
   "title": "Scope Status",
   "generatedAt": "2026-10-12T23:35:03+08:00",
-  "durationMs": 412.5,
   "reloadable": true,
   "reloadCount": 0,
-  "streamInterval": 5,
   "services": [
     {
       "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
@@ -130,33 +128,16 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
       "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
     }
   ],
-  "servicesGroups": [
-    {
-      "id": "server", "label": "服务器", "order": 20, "total": 1, "online": 1,
-      "services": [
-        {
-          "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
-          "protocol": "a2s", "fastCopy": "mc 10.0.0.9", "category": "server",
-          "properties": {}, "online": true, "latencyMs": 8.1,
-          "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
-        }
-      ]
-    }
-  ],
-  "servicesSummary": { "total": 1, "online": 1, "offline": 0 },
   "links": [
     {
       "name": "面板", "url": "https://panel.example.com/", "probeUrl": "https://panel.example.com/",
       "expectStatus": 200, "properties": {}, "online": true, "latencyMs": 88.2,
       "detail": "HTTP 200", "status": "up", "faviconUrl": "https://panel.example.com/favicon.ico"
     }
-  ],
-  "linksSummary": { "total": 1, "online": 1, "offline": 0 }
+  ]
 }
 ```
 
-- `services` 是扁平的全量列表，`servicesGroups` 是按 `category` 分好组的同一批对象。
-- `streamInterval` 是服务端定时探测间隔秒数（即 `STREAM_INTERVAL`）；`reused` 为 `true` 表示直接复用上一轮结果。
 - 网站图标（`faviconUrl`）**异步**抓：`For` 只读缓存，未命中就丢给后台（同 origin 只抓一次），
   所以某一帧里它可能是 `null`，下一帧补上——抓图标最慢要十几秒，不能挂在探测的关键路径上。
 - `status` 只有 `up` / `down`；判不出结论（域名解析不了）时整个探测报错，

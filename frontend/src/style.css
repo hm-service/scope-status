@@ -15,7 +15,6 @@
   --up: #16835d;
   --down: #b94b47;
   --warn: #9a6512;
-  --warn-soft: #fdf3e0;
   --hover: #f7f9fc;
   --orbit: rgba(111, 106, 97, .2);
   --glow-up: rgba(31, 122, 82, .4);
@@ -43,7 +42,6 @@
   --up: #3fb98a;
   --down: #e2645f;
   --warn: #d2a24c;
-  --warn-soft: #2c2820;
   --hover: #20252d;
   --orbit: rgba(127, 140, 155, .16);
   --glow-up: rgba(86, 211, 100, .5);
