@@ -90,8 +90,13 @@ func TestRefreshBuildsSnapshot(t *testing.T) {
 	}
 }
 
+// unresolvable 是一个「一定解析不了」的域名：超过 DNS 允许的总长（253），任何解析器都只会回
+// DNSError。不能拿 nope.invalid 这类保留域名当样本——本地 DNS 劫持 / fake-ip 会把它解析成一个
+// 真实地址，测试就变成看环境脸色（实测有机器把它解到 198.18.0.189）。
+const unresolvable = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.invalid"
+
 func TestProbeFailureSurfaces(t *testing.T) {
-	source := parseSource(t, "probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"nope.invalid:1234\"]\n")
+	source := parseSource(t, fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"%s:1234\"]\n", unresolvable))
 	monitor := NewMonitor(source, "", 0)
 	_, err := monitor.Refresh()
 	if err == nil {
@@ -184,7 +189,7 @@ func TestStreamLoopKeepsGoingAfterProbeFailure(t *testing.T) {
 			t.Fatalf("写配置失败：%v", err)
 		}
 	}
-	bad := "probe:\n  method: tcp\n  timeout: 0.2\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"nope.invalid:1\"]\n"
+	bad := fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.2\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"%s:1\"]\n", unresolvable)
 	good := "peers:\n  - name: 小明\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n"
 	write(bad)
 	monitor := NewMonitor(parseSource(t, bad), sourceFile, 10*time.Millisecond)
@@ -312,7 +317,7 @@ func TestReloadKeepsOldStateWhenProbeFails(t *testing.T) {
 	}
 
 	// 能解析，但域名解析不了：一轮探测整体失败
-	write(fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小红\n    kind: friend\n    addresses: [\"nope.invalid:1\"]\n  - name: 小刚\n    kind: friend\n    addresses: [%q]\n", live))
+	write(fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小红\n    kind: friend\n    addresses: [\"%s:1\"]\n  - name: 小刚\n    kind: friend\n    addresses: [%q]\n", unresolvable, live))
 	if _, _, err := monitor.Reload(); err == nil {
 		t.Fatal("探测失败的重载应该回错误")
 	}
