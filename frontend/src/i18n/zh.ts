@@ -19,12 +19,11 @@ const zh = {
   'topbar.subtitle.messages': '{count} 条消息',
   'topbar.subtitle.messagesEmpty': '还没有消息',
 
-  'stream.live': '● SSE 推送中',
-  'stream.waiting': '● SSE 已连接，等待首次探测',
-  'stream.connecting': '○ SSE 连接中…',
-  'stream.off': '○ SSE 已断开，正在重连…',
-  'stream.interval': '服务端每 {seconds}s 推一次',
-  'stream.silent': 'SSE 长时间没有推送，正在重连',
+  'stream.live': '● 每 5s 刷新',
+  'stream.waiting': '● 等待首次数据',
+  'stream.connecting': '○ 正在获取状态…',
+  'stream.off': '○ 刷新失败，稍后重试',
+  'stream.interval': '每 {seconds}s 刷新一次',
 
   'actions.more': '更多',
   'actions.moreLabel': '更多操作',

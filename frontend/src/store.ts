@@ -4,19 +4,16 @@ import { computed, reactive, watchEffect } from 'vue'
 import * as api from './api'
 import { ApiError, errorMessage } from './api'
 import { lang, setLang, t, type I18nKey, type Lang } from './i18n'
-import { closeStream, connectStream, streamConnected, type StreamState } from './sse'
 import type { Attachment, Link, Message, MessageInput, MessagesFrame, Service, Snapshot, Summary } from './types'
 import { formatDuration } from './utils/format'
 import { formatTime, shortStamp, tickNow } from './utils/time'
 
-// 静默上限：至少三个推送周期，且不低于 45 秒——服务端每 15 秒发一个保活帧，
-// 固定 30 秒既扛不住 STREAM_INTERVAL=60，也扛不住探测连轮失败时长时间没有 snapshot。
-const STREAM_SILENCE_FLOOR_MS = 45000
-const STREAM_SILENCE_MIN_FRAMES = 3
 // 读到哪儿的记号：所有消息里最近一次活动的 Unix 毫秒
 const MESSAGES_READ_KEY = 'scope-status-messages-read'
 
 export type TabId = 'services' | 'links' | 'messages'
+/** 轮询状态：live 正常、connecting 首次请求、off 最近一次失败。 */
+export type StreamState = 'live' | 'waiting' | 'connecting' | 'off'
 export type Theme = 'light' | 'dark'
 type NoticeTone = 'ok' | 'bad'
 
@@ -59,8 +56,6 @@ export const state = reactive({
   stream: 'connecting' as StreamState,
   lastFrameAt: 0,
   streamInterval: 0,
-  // 页脚现在挂着的错误是不是「SSE 静默」：是的话收到推送就自动摘掉
-  streamSilent: false,
   error: null as string | null,
   notice: null as { message: string; tone: NoticeTone } | null,
   refreshing: false,
@@ -213,63 +208,60 @@ export function closeMenu(): void {
   state.menuOpen = false
 }
 
-// ---------------------------------------------------------------- SSE
+// ---------------------------------------------------------------- 轮询
+
+/** 轮询周期：状态与公告一起拉，5 秒一次。 */
+const POLL_MS = 5000
+
+let polling = false
+let inFlight = false
 
 function applyPayload(payload: Snapshot): void {
   state.snapshot = payload
   state.stream = 'live'
 }
 
+/** 立即拉一次状态和公告；轮询与「发送成功后刷新」共用。 */
+async function pollOnce(): Promise<void> {
+  if (inFlight || document.hidden) return
+  inFlight = true
+  try {
+    const [snapshot, frame] = await Promise.all([api.fetchStatus(), api.listMessages()])
+    state.lastFrameAt = Date.now()
+    if (snapshot) applyPayload(snapshot)
+    applyMessages(frame)
+    state.stream = 'live'
+  } catch {
+    // 网络抖动或服务端 5xx：状态灯变灰，下一次周期自动重试，不弹错误打扰人
+    state.stream = 'off'
+  } finally {
+    inFlight = false
+  }
+}
+
+/** 启动轮询：先立即拉一次，之后每 5 秒一次；页面切到后台时暂停。 */
 export function connect(): void {
-  connectStream({
-    onSnapshot(payload) {
-      state.lastFrameAt = Date.now()
-      applyPayload(payload)
-    },
-    onHello(payload) {
-      state.lastFrameAt = Date.now()
-      state.stream = 'waiting'
-      const interval = payload.streamInterval ?? 0
-      // 推送节奏写在状态文字里，别去改副标题——那个位置是当前 tab 的概况
-      if (interval > 0) state.streamInterval = interval
-      // STREAM_INTERVAL=0：服务端没有定时循环，不会主动推快照，只能自己开口要一次
-      if (interval <= 0 && state.snapshot === null) void fetchOnDemandSnapshot()
-    },
-    onMessages(frame) {
-      applyMessages(frame)
-    },
-    onStateChange(next) {
-      state.stream = next
-    },
-    onActivity() {
-      state.lastFrameAt = Date.now()
-      // 连接又冒气了：把「静默」那条错误摘掉，别让它一直挂在页脚
-      if (state.streamSilent) {
-        state.streamSilent = false
-        setError(null)
-      }
-    },
+  if (polling) return
+  polling = true
+  state.stream = 'connecting'
+  state.streamInterval = POLL_MS / 1000
+  void pollOnce()
+  window.setInterval(() => {
+    void pollOnce()
+  }, POLL_MS)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void pollOnce()
   })
 }
 
-/** 静默多久算断线：按推送周期放宽，别把「服务端本来就没东西可推」当成断线。 */
-export function streamSilenceMs(): number {
-  return Math.max(STREAM_SILENCE_FLOOR_MS, state.streamInterval * 1000 * STREAM_SILENCE_MIN_FRAMES)
-}
-
-/** SSE 长时间一个字节都没有就自己重连一次。 */
-export function checkStreamHealth(): void {
-  if (!streamConnected() || !state.lastFrameAt) return
-  if (Date.now() - state.lastFrameAt <= streamSilenceMs()) return
-  state.streamSilent = true
-  setError(t('stream.silent'))
-  closeStream()
-  connect()
+/** 发送/编辑成功后立即刷新，不必等下一个 5 秒周期。 */
+export function refreshNow(): void {
+  void pollOnce()
 }
 
 // ---------------------------------------------------------------- 消息
 
-/** 服务端推来的消息列表（连上 SSE 先给一帧，之后每次有增删改再给）。 */
+/** 轮询拿到的消息列表：每次拉全量，概览跟着刷新。 */
 export function applyMessages(frame: MessagesFrame): void {
   state.messages = frame && Array.isArray(frame.messages) ? frame.messages : []
   state.messagesLatestAt = frame?.summary?.latestAt ?? 0
@@ -409,6 +401,7 @@ export async function submitCompose(): Promise<boolean> {
     else await api.createMessage(body)
     closeCompose()
     showNotice(isEdit ? t('messages.compose.saved') : t('messages.compose.sent'), 'ok')
+    refreshNow()
     return true
   } catch (error) {
     compose.error = t(isEdit ? 'messages.compose.saveFailed' : 'messages.compose.sendFailed', { message: errorMessage(error) })
@@ -419,21 +412,6 @@ export async function submitCompose(): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------- 手动刷新 / 重载
-
-/**
- * 按需模式下自己探一次：服务端 GET /api/status 会现探，失败把错误挂到页脚。
- * 不弹提示——这是开机自动走的路径，用户没点任何按钮。
- */
-async function fetchOnDemandSnapshot(): Promise<void> {
-  try {
-    const payload = await api.fetchStatus(false)
-    if (!payload) return
-    state.lastFrameAt = Date.now()
-    applyPayload(payload)
-  } catch (error) {
-    setError(errorMessage(error))
-  }
-}
 
 /** 刷新按钮：强制探一次（GET /api/status?force=1）。 */
 export async function refreshStatus(): Promise<void> {
@@ -488,11 +466,8 @@ export function initApp(): void {
     document.title = title.value
   })
 
-  // 「刚刚 / N 分钟前」自己会变老；顺手看一眼 SSE 是不是静默太久，是就重连
-  window.setInterval(() => {
-    tickNow()
-    checkStreamHealth()
-  }, 30000)
+  // 「刚刚 / N 分钟前」自己会变老
+  window.setInterval(tickNow, 30000)
 
   document.addEventListener('click', (event) => {
     if (!state.menuOpen) return
@@ -505,8 +480,5 @@ export function initApp(): void {
   window.addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (event.key === 'R') void reloadConfig()
-  })
-  window.addEventListener('beforeunload', () => {
-    closeStream()
   })
 }

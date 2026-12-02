@@ -21,12 +21,11 @@ const en: Record<I18nKey, string> = {
   'topbar.subtitle.messages': '{count} messages',
   'topbar.subtitle.messagesEmpty': 'no messages yet',
 
-  'stream.live': '● SSE streaming',
+  'stream.live': '● refreshing every 5s',
   'stream.waiting': '● SSE connected, waiting for the first probe',
-  'stream.connecting': '○ SSE connecting…',
-  'stream.off': '○ SSE disconnected, reconnecting…',
-  'stream.interval': 'server pushes every {seconds}s',
-  'stream.silent': 'no SSE push for a long time, reconnecting',
+  'stream.connecting': '○ fetching status…',
+  'stream.off': '○ refresh failed, retrying',
+  'stream.interval': 'refreshes every {seconds}s',
 
   'actions.more': 'More',
   'actions.moreLabel': 'More actions',
