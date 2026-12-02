@@ -1,6 +1,6 @@
 # Scope Status
 
-服务与网站状态看板：一行一个服务或网站，实时显示通不通；另有一个可传附件的消息面板。
+服务与网站状态看板：星图上一圈服务节点，右栏列网站与公告；公告可以带附件。
 
 交付物是一个**纯静态二进制**：前端产物 `go:embed` 进去，运行时只需要一个数据目录。
 
@@ -9,7 +9,7 @@
 - 后端：Go 标准库 `net/http`，无 CGO、无框架、无 ORM。
 - 前端：pnpm + Vite + Vue 3 + TypeScript，构建产物 `frontend/dist`。
 - 配置与状态都在 `DATA_DIR`：手写的 `<DATA_DIR>/source.yaml` + 消息 `<DATA_DIR>/messages`，挂一个卷就是全部。
-- 推送：只有 SSE，没有轮询；`GET /api/status` 读的是共享快照，恒定时间返回。
+- 刷新：前端每 5 秒轮询 `GET /api/status` 与 `GET /api/messages`；服务端按 `STREAM_INTERVAL` 定时探测，`/api/status` 读共享快照，恒定时间返回。
 - 文案：中英双语，前后端各一张表，未知键原样显示（漏配一眼可见）。
 - 鉴权只有一条：原始 `AUTH_TOKEN` 只在认证页用一次，换回一条**无状态签名会话**（`….<HMAC>`，30 天有效期）；
   之后每个请求带的是会话，服务端不存会话，验签就是重算一遍 MAC。
@@ -19,21 +19,21 @@
 
 ## 功能
 
-| 标签页 | 内容 |
+| 区域 | 内容 |
 | --- | --- |
-| 服务 | 游戏服 / 站点后端：按 `protocol`（`tcp` / `a2s` / `q3` / `udp` + `payload`）探测；`fast_copy` 可复制 |
-| 网站 | 链接：站点图标 + 名字可点开，显示 HTTP 状态与延迟（图标异步抓，慢站点不拖累探测） |
-| 消息 | 文本与附件；不分类型，进站的人都能看、都能改；按时间戳倒序 |
+| 星图（左） | 服务按 `protocol`（`tcp` / `a2s` / `q3` / `udp` + `payload`）探测；节点悬停弹出详情卡，`fast_copy` 可复制 |
+| 网站（右上） | 站点图标 + 名字可点开，显示 HTTP 状态与延迟（图标走站点自己的 favicon，失败回退名称缩写） |
+| 公告（右下） | 标题 + 两行正文预览；点开弹窗看全文；新建与编辑共用同一个弹窗 |
 
-- 概况栏三个标签高度一致，切标签不抖；服务 / 网站显示总数、在线、离线与本轮探测耗时，消息页显示「消息总数 / 最近消息」。
-- 浅色 / 深色主题、中英双语，都记在 `localStorage`；≤560px 走卡片式布局（顶栏收进 `⋯`）。
-- 进站先检查会话：本地没有就跳 `/auth`；401（比如服务端重启过）就清掉会话并回认证页重新登录。会话存在 `localStorage`，走 `Authorization: Bearer` 头（SSE 也一样，所以前端用 fetch 流自己分帧，不用 `EventSource`）。
-- SSE 断线自动重连；顶栏显示推送状态与「服务端每 Ns 推一次」。
+- 顶栏显示服务 / 网站 / 公告的计数与轮询状态；浅色 / 深色主题、中英双语，都记在 `localStorage`。
+- ≤820px 星图退化为服务清单（点行内展开详情），网站与公告顺次堆叠。
+- 进站先检查会话：本地没有就跳 `/auth`；401（比如服务端重启过）就清掉会话并回认证页重新登录。会话存在 `localStorage`，走 `Authorization: Bearer` 头。
+- 轮询失败时顶栏状态变灰，下一个周期自动重试；页面切到后台时暂停请求，回到前台立即补一次。
 
-![消息面板](docs/screenshot-messages.png)
+![公告弹窗](docs/screenshot-messages.png)
 ![手机端](docs/screenshot-mobile.png)
 
-更多截图（服务 / 网站 / 属性 / 深色 / 英文 / 手机端消息与发消息）在 [`docs/`](docs/)。
+更多截图（星图 / 网站 / 公告 / 深色 / 英文 / 手机端）在 [`docs/`](docs/)。
 
 ## 快速开始
 
@@ -129,7 +129,7 @@ links:
 just frontend-stub                                          # 造占位 frontend/dist 给 go:embed 用
 mkdir -p .data
 AUTH_TOKEN=scope_status_token_0123456789 SESSION_SIGNING_KEY=$(openssl rand -hex 32) \
-    DATA_DIR=.data PORT=8080 go run .                       # 终端 1：后端 API + SSE
+    DATA_DIR=.data PORT=8080 go run .                       # 终端 1：后端 API
 cd frontend && pnpm dev                                     # 终端 2：Vite，/api 代理到 8080
 ```
 
@@ -148,10 +148,9 @@ Vite 那边把 `/auth` 改写成 `auth.html`（线上是后端做的这件事）
 | `SESSION_SIGNING_KEY` | 无 | **必填**，会话 token 的 HMAC 密钥，32-128 位同字符集；换它 = 所有会话立刻失效 |
 | `READYZ_TOKEN` | 空 | 非空时 `/readyz` 必须带 `?token=`；16-128 位同字符集 |
 | `TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | 可信反代网段，决定真实客户端 IP 怎么取 |
-| `STREAM_INTERVAL` | `5` | SSE 循环探测间隔（秒）；`0` 表示不起循环、只在请求时探 |
+| `STREAM_INTERVAL` | `5` | 后台探测循环间隔（秒）；`0` 表示不起循环、只在请求时探 |
 | `MAX_AUTH_CONCURRENCY` | `32` | `/api/auth` 并发闸门（登录被打满不牵连业务） |
 | `MAX_API_CONCURRENCY` | `128` | 业务 `/api/*`（不含 `/api/auth`）并发闸门 |
-| `MAX_EVENT_CONCURRENCY` | `64` | `/api/events`（SSE）并发上限：长连接自己一道闸门，不占业务请求的名额 |
 | `MAX_STATIC_CONCURRENCY` | `64` | 静态文件并发上限 |
 | `MAX_UPLOAD_BYTES` | `1073741824` | 单个附件上限（1 GiB） |
 | `GOMEMLIMIT` | 由运行时读 | Go GC 阈值 |
@@ -160,18 +159,17 @@ Vite 那边把 `/auth` 改写成 `auth.html`（线上是后端做的这件事）
 
 ## HTTP 接口
 
-接口清单、请求 / 响应字段、SSE 帧格式都在 [`DESIGN.md`](DESIGN.md#3-接口)。常用的几个：
+接口清单、请求 / 响应字段都在 [`DESIGN.md`](DESIGN.md#3-接口)。常用的几个：
 
 ```bash
 AUTH_TOKEN=scope_status_token_0123456789
 SESSION=$(curl -s -X POST -d "{\"token\":\"$AUTH_TOKEN\"}" localhost:8080/api/auth | jq -r .token)  # 登录，换会话
 curl -s -H "Authorization: Bearer $SESSION" localhost:8080/api/stats | jq            # 运维诊断：进程内部状态与计数
 curl -s -H "Authorization: Bearer $SESSION" 'localhost:8080/api/status?force=1' | jq  # 立刻探一次
-curl -sN -H "Authorization: Bearer $SESSION" localhost:8080/api/events                # SSE：messages / snapshot / hello
 curl -s -X POST -H "Authorization: Bearer $SESSION" localhost:8080/api/reload | jq .message
 ```
 
-`/api/status` 不带参数时读的是后台循环维护的共享快照（恒定时间）；有 SSE 循环时在首帧探测完成前回 `204`，让前端等推送。服务端渲染的文案（探测详情、错误）跟随请求或 SSE 连接的 `Accept-Language`，响应头带 `Content-Language` 与 `Vary: Accept-Language`。
+`/api/status` 不带参数时读的是后台循环维护的共享快照（恒定时间）；首轮探测完成前回 `204`。服务端渲染的文案（探测详情、错误）跟随请求的 `Accept-Language`，响应头带 `Content-Language` 与 `Vary: Accept-Language`。
 
 除 `POST /api/auth` 外，每个 `/api/*` 都要 `Authorization: Bearer <会话 token>`；缺 / 错一律 `401` 并带
 `WWW-Authenticate: Bearer`；`/`、`/auth`、静态资源、`/livez`、`/readyz` 不需要。
@@ -189,19 +187,18 @@ curl -s -H "Authorization: Bearer $SESSION" localhost:8080/api/stats | jq
 密钥走 `SESSION_SIGNING_KEY`，多副本共用同一把就能互相认会话。原始 token 不能当会话用。
 有效期 30 天（`sessionTTL`，在 `main.go`）；换 `SESSION_SIGNING_KEY` 等于全员登出，只换 `AUTH_TOKEN` 不会踢掉已有会话。
 
-`/api/*` 的错误体统一是 `{"detail": "…"}`（前端只读 `detail`），方法不对回 `405` 并带准的 `Allow`；所有响应带
+`/api/*` 的错误体统一是 `{"code": "…", "detail": "…"}`（`code` 由 i18n 键推导，前端只读 `detail`），方法不对回 `405` 并带准的 `Allow`；所有响应带
 `X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`，以及一条尽量紧的 CSP
 （`script-src 'self'`，所以页面里没有内联脚本：防闪的主题是 `/theme.js`；图片额外放行 `https:`，因为站点图标来自被监控站点）。
-`/livez` 永远 200 且不记日志；并发上限分五道各自独立的闸门（静态产物、`/api/auth`、`/api/events`、业务 `/api/*`、`/readyz` 固定 4），
+`/livez` 永远 200 且不记日志；并发上限分四道各自独立的闸门（静态产物、`/api/auth`、业务 `/api/*`、`/readyz` 固定 4），
 `/livez` 不设闸——被业务流量打满时探针仍然答得上。
 `/readyz` 校验口令（不对回 `401`）与数据目录 / 数据文件权限（不对回 `503`，细节只进后端日志）。
 
-## 消息面板
+## 公告面板
 
-未读只有浏览器知道怎么办？记号存本地、判定放服务端：`localStorage` 里记「读到哪儿」（消息最近一次活动的毫秒时间戳，
-编辑也算活动），未读数拿这个记号问 `GET /api/messages?since=<毫秒>`，取回来的 `summary.total` 就是条数——
-判定规则只写在 `app.PayloadSince` 一处。人正看着消息那屏就算已读；切走时再问一次，于是标签会从
-`消息（未读：3）` 变回 `消息`。
+公告常驻右栏，只显示标题与两行正文预览；点标题打开弹窗看全文、附件，弹窗里可以直接编辑或删除。
+新建、查看、编辑共用同一个弹窗：查看态点「编辑」原地切成表单，保存后回到查看态。
+删除是两段确认（点一次变「确认删除」，3 秒内再点才真删），不弹浏览器原生确认框。
 
 盘上只有两样东西，一视同仁，不分消息类型：
 
@@ -212,14 +209,15 @@ $DATA_DIR/messages/files/<sha256>                                    附件池�
 
 ```json
 {
-  "text": "正文",
+  "title": "标题",
+  "text": "正文（可以为空）",
   "updatedAt": 1791821096370,
   "attachments": [{ "sha256": "<64 hex>", "name": "服务器清单.txt", "size": 103 }],
   "isDeleted": false
 }
 ```
 
-- **创建时间只在文件名里**，是唯一真相来源；json 里没有 `id`。
+- **创建时间只在文件名里**，是唯一真相来源；json 里没有 `id`。标题必填，正文与附件都可以为空。
 - 消息不分类型：盘上没有 `kind`，也没有口令字段。可见性只有一条——进站的人（也就是持有 `AUTH_TOKEN` 的浏览器）都能看、都能改、都能删。
 - 附件上传是**裸文件流**（`PUT /api/messages/files?name=...`），不拼 multipart；边写边算 sha256，写完按内容改名，池子里已有同样内容就直接丢掉刚写的临时文件。单个文件上限 1 GiB。
 - 删除是打 `isDeleted` 标志位（json 原地保留），随后扫描全部 `message*.json`，只回收**不再被任何未删除消息引用**的池内文件。孤儿附件（传了又没发）等下一次删除触发的清扫才会被收走。
@@ -227,7 +225,7 @@ $DATA_DIR/messages/files/<sha256>                                    附件池�
 
 ## i18n
 
-- 后端 `i18n/`、前端 `frontend/src/i18n/` 各一张中英对照表；键是点号分层的符号名。
+- 后端 `i18n/zh-cn.lang` / `en-us.lang`、前端 `frontend/i18n/zh-cn.lang` / `en-us.lang`，都是 JSON；键是点号分层的符号名。
 - 业务层只抛「键 + 参数」，渲染成哪种语言由 HTTP 层按 `Accept-Language` 决定；前端界面文案走自己的表。
 - **未知键原样返回键名**，没有回退：漏配在界面上一眼可见。
 - 后端占位符是 `%d` / `%s`，前端是 `{name}`。
@@ -246,12 +244,12 @@ just check    # vet + test + 前端 vue-tsc
 
 | 包 | 覆盖率 | 说明 |
 | --- | --- | --- |
-| `main` | 50.0% | 环境变量校验：三个密钥/闸门必填且形状合规、散列、清掉环境变量，入口页面不许有内联脚本 |
-| `core` | 83.1% | 配置解析与校验、探测、消息标识与活动时间、口令的 Argon2id 摘要、无状态会话签名 |
-| `store` | 73.7% | `source.yaml` 读取、消息与附件池读写 |
-| `app` | 76.8% | 探测循环、快照、广播、消息用例（含 `?since=` 筛选） |
-| `api` | 83.8% | 路由、五道并发闸门、登录换会话、会话鉴权、SSE、消息接口（含未读筛选）、静态文件、探针 |
-| `i18n` | 87.1% | 语言协商与文案表 |
+| `main` | 49.0% | 环境变量校验：三个密钥/闸门必填且形状合规、散列、清掉环境变量，入口页面不许有内联脚本 |
+| `core` | 83.2% | 配置解析与校验、探测、消息标识与活动时间、口令的 Argon2id 摘要、无状态会话签名 |
+| `store` | 73.0% | `source.yaml` 读取、消息与附件池读写 |
+| `app` | 70.4% | 探测循环、快照、消息用例（含 `?since=` 筛选） |
+| `api` | 83.5% | 路由、四道并发闸门、登录换会话、会话鉴权、消息接口、静态文件、探针 |
+| `i18n` | 85.7% | 语言协商与文案表 |
 | `httpx` | 64.3% | 响应小工具、客户端 IP、访问日志、安全头（含 CSP） |
 
 `go test -race ./...` 也是干净的。
@@ -261,13 +259,14 @@ just check    # vet + test + 前端 vue-tsc
 ```
 main.go              入口：读环境变量 → 建应用容器 → 挂路由 → 监听（只做接线）
 web.go               go:embed frontend/dist，把前端产物编进二进制
-api/                 HTTP 层：路由、中间件、语言协商、SSE、探针、静态文件、消息接口
-app/                 用例层：探测循环与快照、广播、消息用例、启动时的一次性工作
+api/                 HTTP 层：路由、中间件、语言协商、探针、静态文件、消息接口
+app/                 用例层：探测循环与快照、消息用例、启动时的一次性工作
 core/                纯逻辑：配置解析与校验、探测、消息标识，不 import 上层
 store/               盘上存储：source.yaml 读取、消息与附件池读写
 httpx/               HTTP 小工具：JSON / 文本响应、客户端 IP、访问日志
-i18n/                后端文案表与 T(lang, key, args…)
-frontend/            前端工程（pnpm + Vite + Vue + TS），构建产物 frontend/dist
+i18n/                后端文案（zh-cn.lang / en-us.lang）与 T(lang, key, args…)
+frontend/            前端工程（pnpm + Vite + Vue + TS），文案在 frontend/i18n/*.lang，构建产物 frontend/dist
+AGENTS.md            项目约定：命令、分层、部署与提交规范
 internal/testenv/    测试脚手架：临时 DATA_DIR、临时配置、现成的测试服务
 docs/                截图与反代示例
 k8s.scope-status.yaml  Pod + PVC + ConfigMap（podman kube play / systemd 模板）
@@ -286,7 +285,7 @@ podman kube play k8s.scope-status.yaml         # ConfigMap 注环境变量，PVC
 - `k8s.scope-status.yaml` 里容器开 `readOnlyRootFilesystem` 并 `drop: ALL`，只有 `/data` 可写；`<DATA_DIR>/source.yaml` 需要自己放进卷里（`podman cp` 或宿主目录型 PV），里面有密码，别提交进公共仓库。
 - 探针分两个：`/livez` 只看进程且不记日志；`/readyz` 查依赖（配置载入、数据目录可写）并记一条审计日志，`READYZ_TOKEN` 能挡住外部探测。两个探针都不需要 `AUTH_TOKEN`，kubelet 不用改。
 - `AUTH_TOKEN` 与 `SESSION_SIGNING_KEY` 在清单里都是占位值，上线前换成自己生成的随机值（`openssl rand -hex 32`）；介意明文的话把这两条挪进 Secret，用 `envFrom.secretRef` 注进来（`READYZ_TOKEN` 同理）。
-- 反代要看 SSE：[`docs/reverse-proxy.md`](docs/reverse-proxy.md) 给了 nginx / Caddy 的要点（核心是关掉响应缓冲）。
+- 反代配置见 [`docs/reverse-proxy.md`](docs/reverse-proxy.md)（前端是 5 秒轮询，不需要长连接相关的特殊设置）。
 - 数据目录就是全部状态：`messages/` 下的消息与附件，删掉即重建。
 
 ## 从 Python 版迁移

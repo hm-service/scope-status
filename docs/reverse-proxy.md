@@ -1,6 +1,6 @@
 # 反向代理
 
-`Scope Status` 不做 TLS 与限流，交给反代。只有一件事必须配对：**SSE 不能被缓冲**，否则页面会「一直没更新」。
+`Scope Status` 不做 TLS 与限流，交给反代。前端每 5 秒轮询一次 `/api/status` 与 `/api/messages`，普通反代配置即可，不需要长连接相关的特殊设置。
 
 ## nginx
 
@@ -16,12 +16,6 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-
-        # SSE：关掉响应缓冲，并放宽读超时（应用每 15s 发一个注释帧保活）
-        proxy_buffering off;
-        proxy_cache off;
-        proxy_read_timeout 1h;
-        chunked_transfer_encoding on;
     }
 }
 ```
@@ -30,9 +24,7 @@ server {
 
 ```caddyfile
 peers.example.com {
-    reverse_proxy 127.0.0.1:8080 {
-        flush_interval -1        # 立即刷出每一帧，等同于关缓冲
-    }
+    reverse_proxy 127.0.0.1:8080
 }
 ```
 

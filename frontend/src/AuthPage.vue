@@ -73,3 +73,32 @@ onMounted(() => {
     </form>
   </div>
 </template>
+
+<style scoped>
+.auth-shell { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.auth-title { margin: 0; font-size: 20px; }
+.auth-field { display: flex; flex-direction: column; gap: 8px; }
+#auth-token {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+#auth-token:focus { outline: none; border-color: var(--accent); }
+.auth-error { margin: 0; color: var(--down); font-size: 13px; }
+</style>

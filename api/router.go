@@ -1,6 +1,7 @@
 package api
 
 import (
+	"github.com/hm-service/scope-status/core"
 	"net/http"
 	"strings"
 
@@ -19,7 +20,6 @@ func (s *Server) routes() []apiRoute {
 	return []apiRoute{
 		{http.MethodPost, "/api/auth", s.handleAuth},
 		{http.MethodGet, "/api/status", s.handleStatus},
-		{http.MethodGet, "/api/events", s.handleEvents},
 		{http.MethodGet, "/api/reload", s.handleReload},
 		{http.MethodPost, "/api/reload", s.handleReload},
 		{http.MethodGet, "/api/stats", s.handleStats},
@@ -51,11 +51,11 @@ func (s *Server) serveAPI() http.Handler {
 			}
 			if allow != "" {
 				w.Header().Set("Allow", allow)
-				httpx.Fail(w, http.StatusMethodNotAllowed, i18n.T(langOf(r), i18n.KeyHTTPMethodNotAllowed, r.Method))
+				httpx.Fail(w, http.StatusMethodNotAllowed, core.CodeOf(i18n.KeyHTTPMethodNotAllowed), i18n.T(langOf(r), i18n.KeyHTTPMethodNotAllowed, r.Method))
 				return
 			}
 		}
-		httpx.Fail(w, http.StatusNotFound, i18n.T(langOf(r), i18n.KeyHTTPNotFound, r.URL.Path))
+		httpx.Fail(w, http.StatusNotFound, core.CodeOf(i18n.KeyHTTPNotFound), i18n.T(langOf(r), i18n.KeyHTTPNotFound, r.URL.Path))
 	})
 }
 
@@ -99,7 +99,7 @@ func (s *Server) serveProbe(get http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
-			httpx.Fail(w, http.StatusMethodNotAllowed, i18n.T(langOf(r), i18n.KeyHTTPMethodNotAllowed, r.Method))
+			httpx.Fail(w, http.StatusMethodNotAllowed, core.CodeOf(i18n.KeyHTTPMethodNotAllowed), i18n.T(langOf(r), i18n.KeyHTTPMethodNotAllowed, r.Method))
 			return
 		}
 		get(w, r)

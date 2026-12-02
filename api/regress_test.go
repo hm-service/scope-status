@@ -1,13 +1,9 @@
 package api_test
 
 import (
-	"bufio"
-	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/hm-service/scope-status/internal/testenv"
 )
@@ -25,41 +21,6 @@ func TestRegressUploadWithoutName(t *testing.T) {
 }
 
 // 回归：还没有快照时的 hello 帧只带推送间隔，不要塞别的字段。
-func TestRegressHelloFrameShape(t *testing.T) {
-	env := testenv.NewWith(t, testenv.DefaultSource, testenv.Options{StreamInterval: time.Minute})
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, env.BaseURL+"/api/events", nil)
-	if err != nil {
-		t.Fatalf("造请求失败：%v", err)
-	}
-	response, err := env.Client.Do(request)
-	if err != nil {
-		t.Fatalf("连 SSE 失败：%v", err)
-	}
-	defer response.Body.Close()
-	reader := bufio.NewReader(response.Body)
-	if first := readEvent(t, reader); first.name != "messages" {
-		t.Fatalf("第一帧 = %q", first.name)
-	}
-	hello := readEvent(t, reader)
-	if hello.name != "hello" {
-		t.Fatalf("第二帧 = %q", hello.name)
-	}
-	var fields map[string]any
-	if err := json.Unmarshal([]byte(hello.data), &fields); err != nil {
-		t.Fatalf("hello 帧不是 JSON：%v", err)
-	}
-	if len(fields) != 1 {
-		t.Fatalf("hello 帧只该有 streamInterval：%v", fields)
-	}
-	if fields["streamInterval"] != float64(60) {
-		t.Fatalf("streamInterval = %v", fields["streamInterval"])
-	}
-}
-
-// 回归：/api/messages/files 与 /api/messages/{message_id} 在 ServeMux 里互不可比（直接 panic），
-// 现在改成手写分段路由：字面量优先，Allow 按真实方法给。
 func TestRegressAmbiguousRoutes(t *testing.T) {
 	env := testenv.New(t, testenv.DefaultSource)
 

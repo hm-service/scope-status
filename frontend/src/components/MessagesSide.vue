@@ -71,3 +71,40 @@ function onSaved(): void {
     />
   </section>
 </template>
+
+<style scoped>
+.msgs-panel { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 16px 20px 0; }
+.side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.side-head h2 { margin: 0; font-size: 12px; letter-spacing: .6px; color: var(--muted); font-weight: 600; }
+.side-head span { font-size: 11px; color: var(--muted); }
+.compose-open {
+  width: 100%;
+  padding: 10px 11px;
+  text-align: left;
+  border: 1px dashed var(--line-strong);
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.compose-open:hover { border-color: var(--accent); color: var(--accent); }
+.compose-open .plus { margin-right: 6px; }
+.msg-list {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.msg-list::-webkit-scrollbar { width: 6px; }
+.msg-list::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+.msg-list::-webkit-scrollbar-track { background: transparent; }
+.side-empty { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+
+@media (max-width: 820px) {
+  .msgs-panel { padding: 14px 16px 0; }
+  .msg-list { overflow: visible; }
+}
+</style>

@@ -2,7 +2,6 @@ package api_test
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -218,6 +217,11 @@ func TestReload(t *testing.T) {
 	}
 }
 
+type errorBody struct {
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+}
+
 type messageView struct {
 	ID          string  `json:"id"`
 	Text        *string `json:"text"`
@@ -367,50 +371,6 @@ func TestErrorTextFollowsLanguage(t *testing.T) {
 	}
 }
 
-func TestEventsStream(t *testing.T) {
-	env := testenv.New(t, testenv.DefaultSource)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, env.BaseURL+"/api/events", nil)
-	if err != nil {
-		t.Fatalf("造请求失败：%v", err)
-	}
-	response, err := env.Client.Do(request)
-	if err != nil {
-		t.Fatalf("连 SSE 失败：%v", err)
-	}
-	defer response.Body.Close()
-	if got := response.Header.Get("Content-Type"); !strings.HasPrefix(got, "text/event-stream") {
-		t.Fatalf("Content-Type = %q", got)
-	}
-	reader := bufio.NewReader(response.Body)
-	first := readEvent(t, reader)
-	if first.name != "messages" {
-		t.Fatalf("第一帧应该是消息列表，拿到 %q", first.name)
-	}
-	second := readEvent(t, reader)
-	if second.name != "snapshot" && second.name != "hello" {
-		t.Fatalf("第二帧应该是快照或 hello，拿到 %q", second.name)
-	}
-	if second.name == "snapshot" && !strings.Contains(second.data, `"servicesSummary"`) {
-		t.Fatalf("快照帧内容不对：%s", second.data)
-	}
-
-	// 消息有变更要主动推一帧
-	go func() {
-		time.Sleep(50 * time.Millisecond)
-		call(t, env, http.MethodPost, "/api/messages", `{"title":"推送","text":"推送测试"}`)
-	}()
-	third := readEvent(t, reader)
-	if third.name != "messages" || !strings.Contains(third.data, "推送测试") {
-		t.Fatalf("消息变更应该推一帧：%q %s", third.name, third.data)
-	}
-}
-
-type errorBody struct {
-	Detail string `json:"detail"`
-}
-
 func TestErrorBodyAndHeaders(t *testing.T) {
 	env := testenv.New(t, testenv.DefaultSource)
 
@@ -424,7 +384,7 @@ func TestErrorBodyAndHeaders(t *testing.T) {
 	if detail := decode[errorBody](t, bad.body).Detail; detail == "" {
 		t.Fatalf("错误体缺少 detail：%s", bad.body)
 	}
-	if got := bad.header.Get("Content-Language"); got != "zh" {
+	if got := bad.header.Get("Content-Language"); got != "zh-cn" {
 		t.Fatalf("Content-Language = %q", got)
 	}
 	if got := bad.header.Get("Vary"); !strings.Contains(got, "Accept-Language") {

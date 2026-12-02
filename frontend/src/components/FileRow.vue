@@ -55,3 +55,18 @@ async function download(): Promise<void> {
     ></button>
   </li>
 </template>
+
+<style scoped>
+.file-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.file-list:empty { display: none; }
+.file-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); }
+.file-icon { display: inline-flex; flex: none; color: var(--muted); }
+.file-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.file-name { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-size { color: var(--muted); font-size: 12px; }
+.file-download { display: inline-flex; flex: none; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.file-download:disabled { cursor: progress; opacity: .5; }
+.file-download:hover { color: var(--accent); }
+.file-remove { display: inline-flex; flex: none; padding: 2px; border: none; background: none; color: var(--muted); cursor: pointer; }
+.file-remove:hover { color: var(--down); }
+</style>

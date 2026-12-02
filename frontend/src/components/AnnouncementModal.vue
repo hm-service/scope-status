@@ -198,3 +198,75 @@ onBeforeUnmount(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 14, 20, .45);
+  backdrop-filter: blur(2px);
+}
+.announce-modal {
+  width: min(560px, 100%);
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(10, 14, 20, .3);
+  overflow: auto;
+}
+.modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal-head h2 { margin: 6px 0 0; font-size: 19px; font-weight: 650; line-height: 1.35; }
+.modal-close {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+.modal-close:hover { color: var(--text); }
+.modal-text { margin: 0; font-size: 13.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.modal-files { margin-top: 2px; }
+.modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.modal-close-text { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.modal-close-text:hover { color: var(--text); }
+.link-action.is-confirming { color: var(--down); font-weight: 600; }
+
+.announce-form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.field-label { color: var(--text); font-size: 13px; }
+.announce-form .field-label { font-size: 12px; color: var(--muted); }
+.msg-hint { margin: 0; color: var(--muted); font-size: 12.5px; }
+.msg-hint[hidden] { display: none; }
+.msg-hint-bad { color: var(--down); }
+.announce-form input[type="text"],
+.announce-form textarea {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.announce-form textarea { min-height: 150px; resize: vertical; }
+.announce-form input[type="text"]:focus,
+.announce-form textarea:focus { outline: none; border-color: var(--accent); }
+.announce-form .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+</style>

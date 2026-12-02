@@ -36,13 +36,13 @@ func TestUnknownKeyReturnsKey(t *testing.T) {
 
 // 两张表必须一一对应：漏一条英文就能在界面上看见，但这里先挡住。
 func TestTablesMatch(t *testing.T) {
-	for key := range zh {
-		if _, ok := en[key]; !ok {
+	for key := range tables[Zh] {
+		if _, ok := tables[En][key]; !ok {
 			t.Errorf("英文表缺 %q", key)
 		}
 	}
-	for key := range en {
-		if _, ok := zh[key]; !ok {
+	for key := range tables[En] {
+		if _, ok := tables[Zh][key]; !ok {
 			t.Errorf("中文表缺 %q", key)
 		}
 	}

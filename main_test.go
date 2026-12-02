@@ -180,40 +180,6 @@ func TestLoadEnvMaxAuthConcurrency(t *testing.T) {
 	}
 }
 
-// MAX_EVENT_CONCURRENCY 是 /api/events 那道闸门：SSE 是长连接，按「同时几个看客」配，不设默认 64。
-func TestLoadEnvMaxEventConcurrency(t *testing.T) {
-	load := func(value string) (envConfig, error) {
-		t.Setenv("AUTH_TOKEN", testAuthToken)
-		t.Setenv("SESSION_SIGNING_KEY", testSessionKey)
-		t.Setenv("MAX_EVENT_CONCURRENCY", value)
-		return loadEnv()
-	}
-
-	cfg, err := load("")
-	if err != nil {
-		t.Fatalf("不设 MAX_EVENT_CONCURRENCY 该走默认值：%v", err)
-	}
-	if cfg.MaxEventConcurrency != 64 {
-		t.Fatalf("默认值 = %d，想要 64", cfg.MaxEventConcurrency)
-	}
-
-	cfg, err = load("12")
-	if err != nil {
-		t.Fatalf("显式值不该报错：%v", err)
-	}
-	if cfg.MaxEventConcurrency != 12 {
-		t.Fatalf("显式值 = %d，想要 12", cfg.MaxEventConcurrency)
-	}
-
-	for _, bad := range []string{"0", "-1", "abc"} {
-		if _, err := load(bad); err == nil {
-			t.Fatalf("MAX_EVENT_CONCURRENCY=%q 应该拒绝启动", bad)
-		}
-	}
-}
-
-// STREAM_INTERVAL 只判负数会漏掉 NaN / Inf / 溢出：它们和任何数比较都为假，
-// 而 float64 转 int64 溢出会得到负 Duration，SSE 循环于是静默不启动。
 func TestLoadEnvStreamInterval(t *testing.T) {
 	load := func(value string) (envConfig, error) {
 		t.Setenv("AUTH_TOKEN", testAuthToken)

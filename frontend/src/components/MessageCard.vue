@@ -71,3 +71,25 @@ onBeforeUnmount(stopTimer)
     </div>
   </article>
 </template>
+
+<style scoped>
+.announce { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.announce:last-child { border-bottom: 0; }
+.announce-main { display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.announce-main:hover .announce-title { color: var(--accent); }
+.announce-title { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; }
+.announce-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.announce-actions { display: flex; justify-content: flex-end; gap: 14px; }
+.announce :deep(.msg-time) { font-size: 11px; }
+.announce :deep(.msg-time .msg-abs),
+.announce :deep(.msg-time .msg-sep) { display: none; }
+</style>

@@ -1,13 +1,18 @@
-// 自己写的极简 i18n：两张表 + 一个响应式 t()。
+// 自己写的极简 i18n：两份 .lang（JSON）+ 一个响应式 t()。
 // 未命中的键原样返回键名（不做回退），漏配在界面上一眼可见。
 import { ref } from 'vue'
-import en from './en'
-import zh, { type I18nKey } from './zh'
+import zhRaw from '../../i18n/zh-cn.lang?raw'
+import enRaw from '../../i18n/en-us.lang?raw'
 
 export type Lang = 'zh' | 'en'
-export type { I18nKey }
 
-const TABLES: Record<Lang, Record<I18nKey, string>> = { zh, en }
+const zh = JSON.parse(zhRaw) as Record<string, string>
+const en = JSON.parse(enRaw) as Record<string, string>
+
+/** 键的联合类型由 .lang 内容推导不出来（JSON.parse 是运行时），这里退化为 string。 */
+export type I18nKey = string
+
+const TABLES: Record<Lang, Record<string, string>> = { zh, en }
 const LANG_STORAGE_KEY = 'lang'
 
 export const LANGS: Lang[] = ['zh', 'en']

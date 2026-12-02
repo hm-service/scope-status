@@ -4,6 +4,8 @@
 package i18n
 
 import (
+	"embed"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -12,8 +14,8 @@ import (
 type Lang string
 
 const (
-	Zh Lang = "zh"
-	En Lang = "en"
+	Zh Lang = "zh-cn"
+	En Lang = "en-us"
 )
 
 // Default 是请求没带 Accept-Language 时的语言。
@@ -145,225 +147,28 @@ const (
 	KeyCategoryWork    Key = "category.work"
 )
 
-var zh = map[Key]string{
-	KeyConfigMissing:               "配置文件不存在：%s",
-	KeyConfigUnreadable:            "读不了配置文件 %s：%s",
-	KeyConfigEmpty:                 "%s 是空文件",
-	KeyConfigNotMapping:            "%s 顶层必须是 mapping",
-	KeyConfigSyntax:                "%s 不是合法 YAML：%s",
-	KeyConfigDuplicateKey:          "%s 里 %s 出现了两次",
-	KeyConfigTitle:                 "title 必须是字符串",
-	KeyConfigHostInvalid:           "服务 %s 的 host %s 不是合法 IP 或域名",
-	KeyConfigCategoryType:          "%s 的 category 必须是字符串",
-	KeyConfigPropsNotMapping:       "%s 的 properties 必须是「名称: 值」的映射",
-	KeyConfigPropEmptyName:         "%s 的 properties 里有空名称",
-	KeyConfigPropNotScalar:         "%s 的 properties 里 %s 的值不是标量",
-	KeyConfigServicesNotList:       "services 必须是数组",
-	KeyConfigServiceNotObject:      "services[%d] 必须是对象",
-	KeyConfigServiceName:           "services[%d] 缺少非空字符串字段 name",
-	KeyConfigServiceHost:           "服务 %s 缺少非空字符串字段 host",
-	KeyConfigServicePort:           "服务 %s 的 port 必须是整数",
-	KeyConfigServicePortRange:      "服务 %s 的 port 超出 1-65535",
-	KeyConfigServiceProtocol:       "服务 %s 的 protocol 只支持 udp / tcp / a2s / q3，收到 %s",
-	KeyConfigServiceFastCopy:       "服务 %s 的 fast_copy 必须是字符串",
-	KeyConfigServicePayload:        "服务 %s 的 payload 必须是十六进制字节（可以空格分隔）",
-	KeyConfigServicePayloadMissing: "服务 %s 是 udp 协议，必须写 payload：UDP 没有握手，空包发过去谁都不会答",
-	KeyConfigServicePayloadUnused:  "服务 %s 的协议是 %s，自带查询载荷，不要写 payload",
-	KeyConfigLinksNotList:          "links 必须是数组",
-	KeyConfigLinkNotObject:         "links[%d] 必须是对象",
-	KeyConfigLinkName:              "links[%d] 缺少非空字符串字段 name",
-	KeyConfigLinkURL:               "链接 %s 缺少非空字符串字段 url",
-	KeyConfigLinkURLInvalid:        "链接 %s 的%s %s 必须是 http(s):// 开头的完整地址",
-	KeyConfigLinkProbeURL:          "链接 %s 的 probe_url 必须是字符串",
-	KeyConfigLinkExpectStatus:      "链接 %s 的 expect_status 必须是整数",
-	KeyConfigLinkExpectStatusRange: "链接 %s 的 expect_status 超出 100-599",
-	KeyConfigProbeNotMapping:       "probe 必须是对象",
-	KeyConfigProbeTimeout:          "probe.timeout 必须是数字（秒）",
-	KeyConfigProbeTimeoutRange:     "probe.timeout 必须大于 0 且不超过 60 秒，收到 %v",
-	KeyConfigProbeConcurrency:      "probe.concurrency 必须是整数",
+//go:embed zh-cn.lang en-us.lang
+var langFS embed.FS
 
-	KeyProbeDNS:           "%s 解析失败",
-	KeyProbeMethod:        "不支持的探测方式：%s",
-	KeyProbeProtocol:      "不支持的协议：%s",
-	KeyDetailTCPTimeout:   "TCP %d 超时",
-	KeyDetailTCPFailed:    "TCP 连不上：%s",
-	KeyDetailTCPRefused:   "端口拒绝连接（%s）",
-	KeyDetailTCPOK:        "TCP 连接成功",
-	KeyDetailHTTPStatus:   "HTTP %d",
-	KeyDetailHTTPTimeout:  "HTTP 超时",
-	KeyDetailHTTPFailed:   "HTTP 失败：%s",
-	KeyDetailUDPNoReply:   "UDP 无回应",
-	KeyDetailUDPRefused:   "端口拒绝（ICMP unreachable）",
-	KeyDetailUDPBytes:     "收到 %d 字节回应",
-	KeyDetailA2SOK:        "A2S_INFO 有回应",
-	KeyDetailQ3OK:         "Q3 getinfo 有回应",
-	KeyDetailUDPBadReply:  "回包不是该协议的应答（端口上可能不是这个服务）",
-	KeyDetailLinkStatus:   "HTTP %d",
-	KeyDetailLinkMismatch: "HTTP %d（期望 %d）",
-	KeyDetailLinkFailed:   "连不上：%s",
-	KeyDetailLinkTimeout:  "请求超时",
+var tables = map[Lang]map[Key]string{}
 
-	KeyMessageBadID:          "消息 id 不合法",
-	KeyMessageNotFound:       "找不到消息 %s",
-	KeyMessageDeleted:        "消息 %s 已删除",
-	KeyMessageNameMissing:    "缺少附件名（上传时带 ?name=）",
-	KeyMessageNameInvalid:    "附件名不合法",
-	KeyMessageEmpty:          "正文和附件至少要有一个",
-	KeyMessageTitleRequired:  "标题不能为空",
-	KeyMessageAttsNotArray:   "attachments 必须是数组",
-	KeyMessageSHABad:         "附件 sha256 不合法：%s",
-	KeyMessageSHAFormat:      "sha256 不合法",
-	KeyMessageFileNotInPool:  "附件 %s 不在池子里，先上传",
-	KeyMessageFileTooBig:     "文件超过上限 %d 字节",
-	KeyMessageDeclaredTooBig: "文件 %d 字节，超过上限 %d 字节",
-	KeyMessageFileGone:       "%s 在附件池里已经不存在了",
-	KeyMessageNotReferenced:  "%s 没有引用附件 %s",
-	KeyMessageIDRequired:     "下载附件要带 ?id=<消息 id>",
-	KeyMessageBodyNotJSON:    "请求体不是 JSON：%s",
-	KeyMessageBodyNotObject:  "请求体顶层必须是 JSON 对象",
-	KeyMessageBrokenFile:     "%s 读不出来：%s",
-	KeyMessageFileNotObject:  "%s 顶层不是对象",
-	KeyMessageFileFields:     "%s 缺少 text / isDeleted",
-	KeyMessageFileAtts:       "%s 的 attachments 不是数组",
-	KeyMessageFileAttEntry:   "%s 里有不合法的附件条目：%s",
-	KeyMessageFileUpdatedAt:  "%s 的 updatedAt 不是整数",
-	KeyMessageBodyTooBig:     "请求体超过 %d 字节",
-	KeyMessageBodyType:       "请求体字段 %s 类型不对",
-	KeyMessageSinceInvalid:   "since 要的是 Unix 毫秒时间戳，收到 %q",
-
-	KeyAppTitle:             "Scope Status",
-	KeyHTTPNotFound:         "接口不存在：%s",
-	KeyHTTPNotReady:         "服务还没就绪",
-	KeyHTTPNotReadyCause:    "没有就绪：%s",
-	KeyHTTPTokenBad:         "token 不对",
-	KeyHTTPAuthRequired:     "需要 Bearer token",
-	KeyHTTPInternal:         "服务端错误：%s",
-	KeyHTTPNoFlush:          "这个连接不支持流式推送",
-	KeyHTTPBusy:             "服务繁忙，稍后再试",
-	KeyHTTPMethodNotAllowed: "不支持的方法：%s",
-	KeyReloadOK:             "已重新加载 %d 个服务 / %d 个网站",
-
-	KeyCategoryFriend:  "朋友",
-	KeyCategoryService: "服务",
-	KeyCategoryServer:  "服务器",
-	KeyCategoryCloud:   "云服务器",
-	KeyCategoryNAS:     "NAS / 存储",
-	KeyCategoryRouter:  "路由器",
-	KeyCategoryIoT:     "IoT / 智能家居",
-	KeyCategoryWork:    "工作",
-	KeyCategoryOther:   "其他",
+func init() {
+	for lang, name := range map[Lang]string{Zh: "zh-cn.lang", En: "en-us.lang"} {
+		data, err := langFS.ReadFile(name)
+		if err != nil {
+			panic(fmt.Sprintf("i18n: read %s: %v", name, err))
+		}
+		raw := make(map[string]string)
+		if err := json.Unmarshal(data, &raw); err != nil {
+			panic(fmt.Sprintf("i18n: parse %s: %v", name, err))
+		}
+		table := make(map[Key]string, len(raw))
+		for key, text := range raw {
+			table[Key(key)] = text
+		}
+		tables[lang] = table
+	}
 }
-
-var en = map[Key]string{
-	KeyConfigMissing:               "config file not found: %s",
-	KeyConfigUnreadable:            "cannot read config file %s: %s",
-	KeyConfigEmpty:                 "%s is empty",
-	KeyConfigNotMapping:            "top level of %s must be a mapping",
-	KeyConfigSyntax:                "%s is not valid YAML: %s",
-	KeyConfigDuplicateKey:          "%s defines %s twice",
-	KeyConfigTitle:                 "title must be a string",
-	KeyConfigHostInvalid:           "host of service %s is neither an IP nor a domain: %s",
-	KeyConfigCategoryType:          "category of %s must be a string",
-	KeyConfigPropsNotMapping:       "properties of %s must be a name: value mapping",
-	KeyConfigPropEmptyName:         "properties of %s has an empty name",
-	KeyConfigPropNotScalar:         "value of property %s of %s is not a scalar",
-	KeyConfigServicesNotList:       "services must be a list",
-	KeyConfigServiceNotObject:      "services[%d] must be a mapping",
-	KeyConfigServiceName:           "services[%d] has no non-empty string field name",
-	KeyConfigServiceHost:           "service %s has no non-empty string field host",
-	KeyConfigServicePort:           "port of service %s must be an integer",
-	KeyConfigServicePortRange:      "port of service %s is out of 1-65535",
-	KeyConfigServiceProtocol:       "protocol of service %s must be udp / tcp / a2s / q3, got %s",
-	KeyConfigServiceFastCopy:       "fast_copy of service %s must be a string",
-	KeyConfigServicePayload:        "payload of service %s must be hex bytes (spaces allowed)",
-	KeyConfigServicePayloadMissing: "service %s uses udp, payload is required: UDP has no handshake and nobody answers an empty datagram",
-	KeyConfigServicePayloadUnused:  "service %s uses protocol %s which carries its own query, drop payload",
-	KeyConfigLinksNotList:          "links must be a list",
-	KeyConfigLinkNotObject:         "links[%d] must be a mapping",
-	KeyConfigLinkName:              "links[%d] has no non-empty string field name",
-	KeyConfigLinkURL:               "link %s has no non-empty string field url",
-	KeyConfigLinkURLInvalid:        "%s of link %s must be an absolute http(s):// URL: %s",
-	KeyConfigLinkProbeURL:          "probe_url of link %s must be a string",
-	KeyConfigLinkExpectStatus:      "expect_status of link %s must be an integer",
-	KeyConfigLinkExpectStatusRange: "expect_status of link %s is out of 100-599",
-	KeyConfigProbeNotMapping:       "probe must be a mapping",
-	KeyConfigProbeTimeout:          "probe.timeout must be a number of seconds",
-	KeyConfigProbeTimeoutRange:     "probe.timeout must be greater than 0 and at most 60 seconds, got %v",
-	KeyConfigProbeConcurrency:      "probe.concurrency must be an integer",
-
-	KeyProbeDNS:           "cannot resolve %s",
-	KeyProbeMethod:        "unsupported probe method: %s",
-	KeyProbeProtocol:      "unsupported protocol: %s",
-	KeyDetailTCPTimeout:   "TCP %d timed out",
-	KeyDetailTCPFailed:    "cannot connect over TCP: %s",
-	KeyDetailTCPRefused:   "connection refused (%s)",
-	KeyDetailTCPOK:        "TCP connected",
-	KeyDetailHTTPStatus:   "HTTP %d",
-	KeyDetailHTTPTimeout:  "HTTP timed out",
-	KeyDetailHTTPFailed:   "HTTP failed: %s",
-	KeyDetailUDPNoReply:   "no UDP reply",
-	KeyDetailUDPRefused:   "port refused (ICMP unreachable)",
-	KeyDetailUDPBytes:     "got %d bytes back",
-	KeyDetailA2SOK:        "A2S_INFO answered",
-	KeyDetailQ3OK:         "Q3 getinfo answered",
-	KeyDetailUDPBadReply:  "reply is not this protocol's answer (the port may be another service)",
-	KeyDetailLinkStatus:   "HTTP %d",
-	KeyDetailLinkMismatch: "HTTP %d (want %d)",
-	KeyDetailLinkFailed:   "unreachable: %s",
-	KeyDetailLinkTimeout:  "request timed out",
-
-	KeyMessageBadID:          "bad message id",
-	KeyMessageNotFound:       "no such message: %s",
-	KeyMessageDeleted:        "message %s is deleted",
-	KeyMessageNameMissing:    "missing attachment name (upload with ?name=)",
-	KeyMessageNameInvalid:    "bad attachment name",
-	KeyMessageEmpty:          "a message needs text or an attachment",
-	KeyMessageTitleRequired:  "title is required",
-	KeyMessageAttsNotArray:   "attachments must be a list",
-	KeyMessageSHABad:         "bad attachment sha256: %s",
-	KeyMessageSHAFormat:      "bad sha256",
-	KeyMessageFileNotInPool:  "attachment %s is not in the pool yet, upload it first",
-	KeyMessageFileTooBig:     "file exceeds the %d byte limit",
-	KeyMessageDeclaredTooBig: "file is %d bytes, over the %d byte limit",
-	KeyMessageFileGone:       "%s is gone from the attachment pool",
-	KeyMessageNotReferenced:  "%s does not reference attachment %s",
-	KeyMessageIDRequired:     "downloading an attachment needs ?id=<message id>",
-	KeyMessageBodyNotJSON:    "request body is not JSON: %s",
-	KeyMessageBodyNotObject:  "request body must be a JSON object",
-	KeyMessageBrokenFile:     "cannot read %s: %s",
-	KeyMessageFileNotObject:  "%s is not a JSON object",
-	KeyMessageFileFields:     "%s lacks text / isDeleted",
-	KeyMessageFileAtts:       "attachments of %s is not a list",
-	KeyMessageFileAttEntry:   "%s has a bad attachment entry: %s",
-	KeyMessageFileUpdatedAt:  "updatedAt of %s is not an integer",
-	KeyMessageBodyTooBig:     "request body exceeds %d bytes",
-	KeyMessageBodyType:       "field %s of the request body has the wrong type",
-	KeyMessageSinceInvalid:   "since wants a Unix millisecond timestamp, got %q",
-
-	KeyAppTitle:             "Scope Status",
-	KeyHTTPNotFound:         "no such endpoint: %s",
-	KeyHTTPNotReady:         "service is not ready yet",
-	KeyHTTPNotReadyCause:    "not ready: %s",
-	KeyHTTPTokenBad:         "bad token",
-	KeyHTTPAuthRequired:     "bearer token required",
-	KeyHTTPInternal:         "server error: %s",
-	KeyHTTPNoFlush:          "this connection cannot stream",
-	KeyHTTPBusy:             "server is busy, try again later",
-	KeyHTTPMethodNotAllowed: "method not allowed: %s",
-	KeyReloadOK:             "reloaded %d services / %d sites",
-
-	KeyCategoryFriend:  "Friends",
-	KeyCategoryService: "Services",
-	KeyCategoryServer:  "Servers",
-	KeyCategoryCloud:   "Cloud servers",
-	KeyCategoryNAS:     "NAS / storage",
-	KeyCategoryRouter:  "Routers",
-	KeyCategoryIoT:     "IoT / smart home",
-	KeyCategoryWork:    "Work",
-	KeyCategoryOther:   "Other",
-}
-
-var tables = map[Lang]map[Key]string{Zh: zh, En: en}
 
 // T 渲染一条文案；语言或键不认识时原样返回键名。
 func T(lang Lang, key Key, args ...any) string {

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"log/slog"
 	"time"
 
 	"github.com/hm-service/scope-status/core"
@@ -51,49 +50,17 @@ func (s *MessageService) PayloadSince(since int64) (core.MessagesPayload, error)
 }
 
 func (s *MessageService) Create(title, text string, refs []store.AttachmentRef) (*core.Message, error) {
-	message, err := s.store.Create(title, text, refs, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	s.publishQuietly()
-	return message, nil
+	return s.store.Create(title, text, refs, time.Now())
 }
 
 func (s *MessageService) Update(id string, title, text *string, refs []store.AttachmentRef, replaceAttachments bool) (*core.Message, error) {
-	message, err := s.store.Update(id, title, text, refs, replaceAttachments, time.Now().UnixMilli())
-	if err != nil {
-		return nil, err
-	}
-	s.publishQuietly()
-	return message, nil
+	return s.store.Update(id, title, text, refs, replaceAttachments, time.Now().UnixMilli())
 }
 
 func (s *MessageService) Delete(id string) ([]string, error) {
-	removed, err := s.store.Delete(id)
-	if err != nil {
-		return nil, err
-	}
-	s.publishQuietly()
-	return removed, nil
+	return s.store.Delete(id)
 }
 
 func (s *MessageService) Get(id string) (*core.Message, error) { return s.store.Get(id) }
 
 func (s *MessageService) Stats() (store.MessageStats, error) { return s.store.Stats() }
-
-// publishQuietly 推一帧给订阅者。变更此时已经落盘，推帧失败不能让接口回 500：
-// 客户端重试会再建一条重复消息（或对一个已删除的 id 拿到 404），「操作是否生效」必须和响应一致。
-func (s *MessageService) publishQuietly() {
-	if err := s.publish(); err != nil {
-		slog.Error("messages broadcast failed", "error", err.Error())
-	}
-}
-
-func (s *MessageService) publish() error {
-	payload, err := s.Payload()
-	if err != nil {
-		return err
-	}
-	s.monitor.Broadcast("messages", RawPayload{Value: payload})
-	return nil
-}

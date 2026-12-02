@@ -69,10 +69,6 @@ func tcpSource(t *testing.T, addresses ...string) *core.Source {
 	return parseSource(t, body)
 }
 
-func viewStub(snapshot *core.Snapshot, lang i18n.Lang, reused bool) any {
-	return map[string]any{"title": snapshot.TitleText(lang), "reused": reused}
-}
-
 func TestRefreshBuildsSnapshot(t *testing.T) {
 	live := listenTCP(t)
 	dead := closedAddress(t)
@@ -144,51 +140,6 @@ func TestSnapshotReuseDependsOnStreamLoop(t *testing.T) {
 	}
 }
 
-func TestBroadcastToSubscribers(t *testing.T) {
-	monitor := NewMonitor(tcpSource(t, listenTCP(t)), "", 0)
-	monitor.SetSnapshotView(viewStub)
-	sub := monitor.Subscribe(i18n.Zh)
-	defer monitor.Unsubscribe(sub)
-
-	if _, err := monitor.Refresh(); err != nil {
-		t.Fatalf("探测失败：%v", err)
-	}
-	events := sub.Drain()
-	if len(events) != 1 || events[0].Name != "snapshot" {
-		t.Fatalf("订阅者应该收到一帧快照：%+v", events)
-	}
-	rendered, ok := events[0].Payload.Render(i18n.En).(map[string]any)
-	if !ok || rendered["reused"] != false {
-		t.Fatalf("负载没按语言渲染：%+v", rendered)
-	}
-	if monitor.Subscribers() != 1 {
-		t.Fatalf("订阅者数 = %d", monitor.Subscribers())
-	}
-	monitor.Unsubscribe(sub)
-	if monitor.Subscribers() != 0 {
-		t.Fatalf("退订后订阅者数 = %d", monitor.Subscribers())
-	}
-}
-
-// 队列满了丢最旧的：订阅者掉队不该拖住服务端。
-func TestSubscriberQueueDropsOldest(t *testing.T) {
-	monitor := NewMonitor(tcpSource(t), "", 0)
-	sub := monitor.Subscribe(i18n.Zh)
-	defer monitor.Unsubscribe(sub)
-	for index := 0; index < subscriberQueue+3; index++ {
-		monitor.Broadcast("messages", RawPayload{Value: index})
-	}
-	events := sub.Drain()
-	if len(events) != subscriberQueue {
-		t.Fatalf("队列长度 = %d，想要 %d", len(events), subscriberQueue)
-	}
-	if events[0].Payload.Render(i18n.Zh) != 3 {
-		t.Fatalf("最旧的帧没被丢掉：%+v", events[0].Payload.Render(i18n.Zh))
-	}
-}
-
-// 一轮探测整体失败（配置里有个域名解析不了）不该让循环退出：退出了就再也不会推快照，
-// 前端只能看到一份冻住的旧快照。失败只记日志，下一轮继续；配置改对了要能自己恢复。
 func TestStreamLoopKeepsGoingAfterProbeFailure(t *testing.T) {
 	dir := t.TempDir()
 	sourceFile := filepath.Join(dir, "source.yaml")
@@ -202,7 +153,6 @@ func TestStreamLoopKeepsGoingAfterProbeFailure(t *testing.T) {
 	good := "services:\n  - name: 小明\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n"
 	write(bad)
 	monitor := NewMonitor(parseSource(t, bad), sourceFile, 10*time.Millisecond)
-	monitor.SetSnapshotView(viewStub)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan struct{})
@@ -278,7 +228,6 @@ func TestReload(t *testing.T) {
 		t.Fatalf("解析失败：%v", err)
 	}
 	monitor := NewMonitor(source, sourceFile, 0)
-	monitor.SetSnapshotView(viewStub)
 	if _, err := monitor.Refresh(); err != nil {
 		t.Fatalf("探测失败：%v", err)
 	}
@@ -327,7 +276,6 @@ func TestReloadKeepsOldStateWhenProbeFails(t *testing.T) {
 	good := fmt.Sprintf("probe:\n  timeout: 0.3\nservices:\n  - name: 小明\n    host: %s\n    port: %d\n    protocol: tcp\n", host, port)
 	write(good)
 	monitor := NewMonitor(parseSource(t, good), sourceFile, 0)
-	monitor.SetSnapshotView(viewStub)
 	before, err := monitor.Refresh()
 	if err != nil {
 		t.Fatalf("首轮探测失败：%v", err)
@@ -359,41 +307,6 @@ func TestMonitorIgnoresNegativeStreamInterval(t *testing.T) {
 
 // 回归：空闲时循环会睡一分钟，订阅者连上必须立刻把它叫醒——
 // 否则首帧探得快的时候（比如图标改成异步之后），新打开的页面要僵一分钟。
-func TestStreamWakesUpForNewSubscriber(t *testing.T) {
-	monitor := NewMonitor(tcpSource(t, listenTCP(t)), "", 50*time.Millisecond)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		monitor.Stream(ctx)
-		close(done)
-	}()
-	deadline := time.Now().Add(3 * time.Second)
-	for monitor.Current() == nil && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	first := monitor.Current()
-	if first == nil {
-		t.Fatal("第一帧没出来")
-	}
-	// 没有订阅者：循环进入每分钟一次的空闲节奏
-	time.Sleep(300 * time.Millisecond)
-	if monitor.Current() != first {
-		t.Fatal("空闲时不该再探")
-	}
-	sub := monitor.Subscribe(i18n.Zh)
-	defer monitor.Unsubscribe(sub)
-	if !waitForSnapshot(t, monitor, first, 2*time.Second) {
-		t.Fatal("订阅者连上后没有被叫醒，快照还是旧的")
-	}
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("取消后循环没退出")
-	}
-}
-
 func waitForSnapshot(t *testing.T, monitor *Monitor, previous *core.Snapshot, timeout time.Duration) bool {
 	t.Helper()
 	deadline := time.Now().Add(timeout)

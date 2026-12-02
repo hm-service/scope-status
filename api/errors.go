@@ -43,10 +43,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	lang := langOf(r)
 	var business *core.Error
 	if errors.As(err, &business) {
-		httpx.Fail(w, business.Status, i18n.T(lang, business.Key, business.Args...))
+		httpx.Fail(w, business.Status, business.Code, i18n.T(lang, business.Key, business.Args...))
 		return
 	}
-	httpx.Fail(w, http.StatusInternalServerError, i18n.T(lang, i18n.KeyHTTPInternal, err.Error()))
+	httpx.Fail(w, http.StatusInternalServerError, core.CodeOf(i18n.KeyHTTPInternal), i18n.T(lang, i18n.KeyHTTPInternal, err.Error()))
 }
 
 func readJSONBody(r *http.Request) (map[string]json.RawMessage, error) {

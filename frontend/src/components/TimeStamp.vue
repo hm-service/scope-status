@@ -25,3 +25,11 @@ const title = computed(() =>
     </template>
   </span>
 </template>
+
+<style scoped>
+.msg-time { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.msg-sep { color: var(--line-strong); }
+.msg-abs { font-variant-numeric: tabular-nums; }
+/* 「已编辑」做成小胶囊，别贴着时间戳 */
+.msg-edited { padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; }
+</style>

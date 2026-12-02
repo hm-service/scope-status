@@ -8,77 +8,8 @@ import (
 	"time"
 
 	"github.com/hm-service/scope-status/core"
-	"github.com/hm-service/scope-status/i18n"
 	"github.com/hm-service/scope-status/store"
 )
-
-const subscriberQueue = 4
-
-// Payload 是能按语言渲染的事件负载：快照要按 Accept-Language 出文案，消息列表不用。
-type Payload interface {
-	Render(lang i18n.Lang) any
-}
-
-type RawPayload struct{ Value any }
-
-func (p RawPayload) Render(i18n.Lang) any { return p.Value }
-
-type Event struct {
-	Name    string
-	Payload Payload
-}
-
-// SnapshotViewFunc 由 HTTP 层提供：快照 -> 可直接序列化的形状。
-type SnapshotViewFunc func(snapshot *core.Snapshot, lang i18n.Lang, reused bool) any
-
-type snapshotPayload struct {
-	snapshot *core.Snapshot
-	reused   bool
-	view     SnapshotViewFunc
-}
-
-func (p snapshotPayload) Render(lang i18n.Lang) any {
-	if p.view == nil {
-		panic("app: 快照渲染函数没有接线")
-	}
-	return p.view(p.snapshot, lang, p.reused)
-}
-
-type subscriber struct {
-	lang   i18n.Lang
-	mu     sync.Mutex
-	queue  []Event
-	notify chan struct{}
-}
-
-func newSubscriber(lang i18n.Lang) *subscriber {
-	return &subscriber{lang: lang, notify: make(chan struct{}, 1)}
-}
-
-// push 队列满了就丢掉最旧的一帧：订阅者掉队不该拖住服务端。
-func (s *subscriber) push(event Event) {
-	s.mu.Lock()
-	if len(s.queue) >= subscriberQueue {
-		s.queue = s.queue[1:]
-	}
-	s.queue = append(s.queue, event)
-	s.mu.Unlock()
-	select {
-	case s.notify <- struct{}{}:
-	default:
-	}
-}
-
-func (s *subscriber) Drain() []Event {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	events := s.queue
-	s.queue = nil
-	return events
-}
-
-func (s *subscriber) Lang() i18n.Lang         { return s.lang }
-func (s *subscriber) Notify() <-chan struct{} { return s.notify }
 
 type flight struct {
 	done     chan struct{}
@@ -86,7 +17,7 @@ type flight struct {
 	err      error
 }
 
-// Monitor 并发探测所有条目，把结果放一份共享快照里；SSE 订阅者共用这一份。
+// Monitor 并发探测所有条目，把结果放一份共享快照里。
 type Monitor struct {
 	mu             sync.RWMutex
 	source         *core.Source
@@ -96,11 +27,6 @@ type Monitor struct {
 	reloadCount    int
 	lastDurationMs float64
 	favicons       *core.FaviconCache
-	view           SnapshotViewFunc
-
-	subMu sync.Mutex
-	subs  map[*subscriber]struct{}
-	wake  chan struct{}
 
 	flightMu sync.Mutex
 	flight   *flight
@@ -112,15 +38,7 @@ func NewMonitor(source *core.Source, sourcePath string, streamInterval time.Dura
 		sourcePath:     sourcePath,
 		streamInterval: max(0, streamInterval),
 		favicons:       core.NewFaviconCache(),
-		subs:           make(map[*subscriber]struct{}),
-		wake:           make(chan struct{}, 1),
 	}
-}
-
-func (m *Monitor) SetSnapshotView(view SnapshotViewFunc) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.view = view
 }
 
 func (m *Monitor) Source() *core.Source {
@@ -151,15 +69,9 @@ func (m *Monitor) Current() *core.Snapshot {
 	return m.snapshot
 }
 
-func (m *Monitor) Subscribers() int {
-	m.subMu.Lock()
-	defer m.subMu.Unlock()
-	return len(m.subs)
-}
-
 // Snapshot 返回共享快照；还没有快照时返回 nil（HTTP 层回 204）。
 //
-// 有 SSE 循环时快照一直算新，请求恒定时间返回；没有循环（STREAM_INTERVAL=0）时才按需探一次。
+// 有定时探测循环时快照一直算新，请求恒定时间返回；STREAM_INTERVAL=0 时才按需探一次。
 func (m *Monitor) Snapshot(force bool) (*core.Snapshot, bool, error) {
 	if !force && m.streamInterval > 0 {
 		if current := m.Current(); current != nil {
@@ -193,7 +105,6 @@ func (m *Monitor) Refresh() (*core.Snapshot, error) {
 		m.snapshot = snapshot
 		m.lastDurationMs = snapshot.DurationMs
 	}
-	view := m.view
 	m.mu.Unlock()
 
 	running.snapshot, running.err = snapshot, err
@@ -207,7 +118,6 @@ func (m *Monitor) Refresh() (*core.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.Broadcast("snapshot", snapshotPayload{snapshot: snapshot, reused: false, view: view})
 	return snapshot, nil
 }
 
@@ -238,47 +148,30 @@ func (m *Monitor) Reload() (*core.Source, *core.Snapshot, error) {
 	m.snapshot = snapshot
 	m.lastDurationMs = snapshot.DurationMs
 	m.reloadCount++
-	view := m.view
 	m.mu.Unlock()
-	m.Broadcast("snapshot", snapshotPayload{snapshot: snapshot, reused: false, view: view})
 	return source, snapshot, nil
 }
 
-// Stream 恒定节奏地探测；长期没人订阅就降到每分钟一次。
+// Stream 恒定节奏地探测；STREAM_INTERVAL<=0 时由 HTTP 请求按需触发，这里直接返回。
 //
 // 一轮探测整体失败（比如配置里某个域名解析不了）只记一条日志，不结束循环：
-// 循环一停就再也不会推新的快照，前端会一直静默下去——旧快照看起来「正常」，问题被藏起来。
-// 还没探出过快照时按失败退避一秒，免得空转刷日志。
+// 循环一停快照就停在旧值，问题会被藏起来。
 func (m *Monitor) Stream(ctx context.Context) {
+	if m.streamInterval <= 0 {
+		return
+	}
+	if _, err := m.Refresh(); err != nil {
+		logProbeFailure(err)
+	}
+	ticker := time.NewTicker(m.streamInterval)
+	defer ticker.Stop()
 	for {
-		interval := m.streamInterval
-		if m.Subscribers() == 0 {
-			interval = max(interval, time.Minute)
-		}
-		if m.Current() == nil {
-			interval = 0
-		}
-		if interval > 0 {
-			timer := time.NewTimer(interval)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
-			case <-m.wake:
-				// 重新算一遍间隔：现在有人看了，不必再等那一分钟
-				timer.Stop()
-				continue
-			case <-timer.C:
-			}
-		}
-		if _, err := m.Refresh(); err != nil {
-			logProbeFailure(err)
-			if interval <= 0 {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(time.Second):
-				}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if _, err := m.Refresh(); err != nil {
+				logProbeFailure(err)
 			}
 		}
 	}
@@ -291,38 +184,6 @@ func logProbeFailure(err error) {
 		return
 	}
 	slog.Error("stream loop stopped", "error", err.Error())
-}
-
-func (m *Monitor) Broadcast(name string, payload Payload) {
-	event := Event{Name: name, Payload: payload}
-	m.subMu.Lock()
-	targets := make([]*subscriber, 0, len(m.subs))
-	for sub := range m.subs {
-		targets = append(targets, sub)
-	}
-	m.subMu.Unlock()
-	for _, sub := range targets {
-		sub.push(event)
-	}
-}
-
-func (m *Monitor) Subscribe(lang i18n.Lang) *subscriber {
-	sub := newSubscriber(lang)
-	m.subMu.Lock()
-	m.subs[sub] = struct{}{}
-	m.subMu.Unlock()
-	// 空闲时循环在睡一分钟，来了订阅者得立刻重估节奏
-	select {
-	case m.wake <- struct{}{}:
-	default:
-	}
-	return sub
-}
-
-func (m *Monitor) Unsubscribe(sub *subscriber) {
-	m.subMu.Lock()
-	delete(m.subs, sub)
-	m.subMu.Unlock()
 }
 
 // collect 把服务与网站一起丢进有界的并发池：总耗时约等于最慢的那一个探测。

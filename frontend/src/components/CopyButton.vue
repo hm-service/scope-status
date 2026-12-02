@@ -59,3 +59,17 @@ async function copy(): Promise<void> {
 <template>
   <button type="button" class="btn btn-copy" :title="title" @click="copy">{{ copied ? t('actions.copied') : t('actions.copy') }}</button>
 </template>
+
+<style scoped>
+.btn-copy {
+  padding: 3px 9px;
+  border-color: var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.btn-copy:hover { border-color: var(--accent); background: transparent; color: var(--accent); }
+.btn-copy[hidden] { display: none; }
+</style>

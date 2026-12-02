@@ -35,11 +35,7 @@ type Options struct {
 	AuthFloor            time.Duration
 	MaxAPIConcurrency    int
 	MaxAuthConcurrency   int
-	MaxEventConcurrency  int
 	MaxStaticConcurrency int
-	// Stopping 在优雅退出开始时关闭：SSE 是长连接，Shutdown 不会取消在途请求的 context，
-	// 不主动让它们收尾，每次停机都要等满宽限期再强关。
-	Stopping <-chan struct{}
 }
 
 // 五道闸门各自独立：一个端点被打满，不让别的端点跟着陪葬。
@@ -47,7 +43,6 @@ type Server struct {
 	opts      Options
 	apiSem    chan struct{}
 	authSem   chan struct{}
-	eventSem  chan struct{}
 	staticSem chan struct{}
 	probeSem  chan struct{}
 }
@@ -60,15 +55,12 @@ func New(opts Options) *Server {
 		opts:      opts,
 		apiSem:    make(chan struct{}, max(1, opts.MaxAPIConcurrency)),
 		authSem:   make(chan struct{}, max(1, opts.MaxAuthConcurrency)),
-		eventSem:  make(chan struct{}, max(1, opts.MaxEventConcurrency)),
 		staticSem: make(chan struct{}, max(1, opts.MaxStaticConcurrency)),
 		probeSem:  make(chan struct{}, readyzConcurrency),
 	}
 }
 
 func (s *Server) Handler() http.Handler {
-	s.opts.App.Monitor.SetSnapshotView(SnapshotView)
-
 	mux := http.NewServeMux()
 	// /api/auth 是登录口，只有它不要 token；其余 /api/* 一律先过 Bearer 鉴权。
 	mux.Handle("/api/auth", s.serveAPI())
@@ -108,18 +100,13 @@ func (s *Server) limit(next http.Handler) http.Handler {
 			defer func() { <-semaphore }()
 			next.ServeHTTP(w, r)
 		case <-r.Context().Done():
-			httpx.Fail(w, http.StatusServiceUnavailable, i18n.T(langOf(r), i18n.KeyHTTPBusy))
+			httpx.Fail(w, http.StatusServiceUnavailable, core.CodeOf(i18n.KeyHTTPBusy), i18n.T(langOf(r), i18n.KeyHTTPBusy))
 		}
 	})
 }
 
-// gate 是「路径 → 闸门」的唯一映射：静态产物、/api/auth、/api/events、业务 /api/*、/readyz 各一道。
-//
-// /api/events 单开一道是因为 SSE 是长连接：一条连接要占着名额到客户端断开，
-// 挂在业务闸门上，几十个看客就能把整个 /api 饿死（线上出过一次，128 条 SSE 顶满）。
+// gate 是「路径 → 闸门」的唯一映射：静态产物、/api/auth、业务 /api/*、/readyz 各一道。
 func (s *Server) gate(path string) chan struct{} {
-	// 路由层按段匹配、两端 "/" 全被 Trim 掉，所以 /api/events/ 走的仍是 SSE handler；
-	// 闸门必须按同一个路径判定，否则一条尾斜杠就能把长连接塞进业务闸门。
 	path = strings.TrimRight(path, "/")
 	switch {
 	case path == "":
@@ -130,8 +117,6 @@ func (s *Server) gate(path string) chan struct{} {
 		return s.probeSem
 	case path == "/api/auth":
 		return s.authSem
-	case path == "/api/events":
-		return s.eventSem
 	case path == "/api" || strings.HasPrefix(path, "/api/"):
 		return s.apiSem
 	default:

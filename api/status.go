@@ -19,7 +19,6 @@ type statsView struct {
 	Categories     []string           `json:"categories"`
 	ReloadCount    int                `json:"reloadCount"`
 	StreamInterval float64            `json:"streamInterval"`
-	Subscribers    int                `json:"subscribers"`
 	HasSnapshot    bool               `json:"hasSnapshot"`
 	LastDurationMs float64            `json:"lastDurationMs"`
 	SourcePath     string             `json:"sourcePath"`
@@ -93,7 +92,6 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 		Categories:     categories,
 		ReloadCount:    monitor.ReloadCount(),
 		StreamInterval: monitor.StreamInterval().Seconds(),
-		Subscribers:    monitor.Subscribers(),
 		HasSnapshot:    monitor.Current() != nil,
 		LastDurationMs: monitor.LastDurationMs(),
 		SourcePath:     monitor.SourcePath(),
@@ -123,7 +121,7 @@ func (s *Server) handleReadyz(w http.ResponseWriter, r *http.Request) {
 	// 失败原因只进后端日志，不回给调用方
 	if err := s.opts.App.Ready(); err != nil {
 		s.logBusiness(slog.LevelWarn, "readyz", r, err)
-		httpx.Fail(w, http.StatusServiceUnavailable, i18n.T(langOf(r), i18n.KeyHTTPNotReady))
+		httpx.Fail(w, http.StatusServiceUnavailable, core.CodeOf(i18n.KeyHTTPNotReady), i18n.T(langOf(r), i18n.KeyHTTPNotReady))
 		return
 	}
 	s.opts.Logger.Info("readyz", "client_ip", httpx.ClientIP(r, s.opts.TrustedProxies), "ok", true)

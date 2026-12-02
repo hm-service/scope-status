@@ -54,7 +54,6 @@ type envConfig struct {
 	StreamInterval       time.Duration
 	MaxAPIConcurrency    int
 	MaxAuthConcurrency   int
-	MaxEventConcurrency  int
 	MaxStaticConcurrency int
 	MaxUploadBytes       int64
 }
@@ -97,9 +96,6 @@ func run() int {
 	}
 	// 会话签名器：密钥从环境变量来，多副本共用同一把就能互相认会话
 	sessions := core.NewSessionSigner([]byte(cfg.SessionSigningKey), sessionTTL)
-	// 优雅退出开始时关掉：让 SSE 长连接自己收尾
-	stopping := make(chan struct{})
-
 	handler := api.New(api.Options{
 		App:                  application,
 		Static:               static,
@@ -110,9 +106,7 @@ func run() int {
 		SessionSigner:        sessions,
 		MaxAPIConcurrency:    cfg.MaxAPIConcurrency,
 		MaxAuthConcurrency:   cfg.MaxAuthConcurrency,
-		MaxEventConcurrency:  cfg.MaxEventConcurrency,
 		MaxStaticConcurrency: cfg.MaxStaticConcurrency,
-		Stopping:             stopping,
 	}).Handler()
 
 	// 先占住端口再打启动日志：绑不上就直接失败，不留下一句"已启动"
@@ -161,7 +155,6 @@ func run() int {
 		logger.Info("shutdown signal received", "signal", received.String())
 	}
 
-	close(stopping)
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), shutdownGrace)
 	defer shutdownCancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
@@ -234,7 +227,7 @@ func loadEnv() (envConfig, error) {
 	if err != nil {
 		return envConfig{}, err
 	}
-	// 上界不只是「别太离谱」：float64 超出纳秒可表示范围会静默转成负 Duration，SSE 循环就不启动了
+	// 上界不只是「别太离谱」：float64 超出纳秒可表示范围会静默转成负 Duration，探测循环就不启动了
 	if streamSeconds < 0 || streamSeconds > maxStreamSeconds {
 		return envConfig{}, fmt.Errorf("STREAM_INTERVAL must be between 0 and %v seconds, got %v", maxStreamSeconds, streamSeconds)
 	}
@@ -251,14 +244,6 @@ func loadEnv() (envConfig, error) {
 	}
 	if maxAuth < 1 {
 		return envConfig{}, fmt.Errorf("MAX_AUTH_CONCURRENCY must be positive, got %d", maxAuth)
-	}
-	// SSE 闸门：一条连接占一个名额到客户端断开，所以要按「同时几个看客」来配，不是一个请求多快
-	maxEvent, err := envInt("MAX_EVENT_CONCURRENCY", 64)
-	if err != nil {
-		return envConfig{}, err
-	}
-	if maxEvent < 1 {
-		return envConfig{}, fmt.Errorf("MAX_EVENT_CONCURRENCY must be positive, got %d", maxEvent)
 	}
 	maxStatic, err := envInt("MAX_STATIC_CONCURRENCY", 64)
 	if err != nil {
@@ -290,7 +275,6 @@ func loadEnv() (envConfig, error) {
 		StreamInterval:       time.Duration(streamSeconds * float64(time.Second)),
 		MaxAPIConcurrency:    maxAPI,
 		MaxAuthConcurrency:   maxAuth,
-		MaxEventConcurrency:  maxEvent,
 		MaxStaticConcurrency: maxStatic,
 		MaxUploadBytes:       int64(maxUpload),
 	}, nil

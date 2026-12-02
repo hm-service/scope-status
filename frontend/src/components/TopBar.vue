@@ -46,3 +46,40 @@ const themeTitle = computed(() => (state.theme === 'light' ? t('actions.toDark')
     </div>
   </header>
 </template>
+
+<style scoped>
+.app-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 28px 0;
+}
+.app-top h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .5px; }
+.meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 4px; margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.meta .sep { opacity: .45; margin: 0 2px; }
+.meta #stream { margin-left: 6px; white-space: nowrap; }
+.stream-live { color: var(--up); }
+.stream-wait { color: var(--muted); }
+.stream-off { color: var(--warn); }
+.app-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.app-actions button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.app-actions button:hover { color: var(--text); border-color: var(--line-strong); }
+.app-actions button[disabled] { opacity: .55; cursor: progress; }
+.app-actions #theme { width: 34px; padding: 0; }
+
+@media (max-width: 820px) {
+  .app-top { flex-direction: column; align-items: stretch; padding: 16px 16px 0; }
+  .meta { flex-direction: row; align-items: center; justify-content: flex-start; gap: 2px 6px; }
+  .app-actions { justify-content: flex-start; }
+}
+</style>

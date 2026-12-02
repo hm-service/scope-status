@@ -12,7 +12,7 @@ import (
 func JSON(w http.ResponseWriter, status int, payload any) {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		Fail(w, http.StatusInternalServerError, err.Error())
+		Fail(w, http.StatusInternalServerError, "HTTP_INTERNAL", err.Error())
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -21,9 +21,9 @@ func JSON(w http.ResponseWriter, status int, payload any) {
 	w.Write(body)
 }
 
-// Fail 是 /api/* 统一的错误体：{"detail": "…"}，前端只读 detail。
-func Fail(w http.ResponseWriter, status int, detail string) {
-	JSON(w, status, map[string]string{"detail": detail})
+// Fail 是 /api/* 统一的错误体：{"code": "…", "detail": "…"}；前端只读 detail。
+func Fail(w http.ResponseWriter, status int, code, detail string) {
+	JSON(w, status, map[string]string{"code": code, "detail": detail})
 }
 
 func Text(w http.ResponseWriter, status int, body string) {

@@ -89,7 +89,7 @@ func (s *Server) waitAuthFloor(started time.Time) {
 // failAuth 是 401 的唯一出口：带 WWW-Authenticate，文案按请求语言渲染。
 func (s *Server) failAuth(w http.ResponseWriter, r *http.Request, key i18n.Key) {
 	w.Header().Set("WWW-Authenticate", "Bearer")
-	httpx.Fail(w, http.StatusUnauthorized, i18n.T(langOf(r), key))
+	httpx.Fail(w, http.StatusUnauthorized, core.CodeOf(key), i18n.T(langOf(r), key))
 }
 
 // logLogin 登录成败各记一条审计日志：只给客户端 IP 与结果，token 一个字符都不进日志。
