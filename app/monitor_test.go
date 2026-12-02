@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -53,9 +54,17 @@ func closedAddress(t *testing.T) string {
 
 func tcpSource(t *testing.T, addresses ...string) *core.Source {
 	t.Helper()
-	body := "title: 测试\nprobe:\n  method: tcp\n  timeout: 0.5\npeers:\n"
+	body := "title: 测试\nprobe:\n  timeout: 0.5\nservices:\n"
 	for index, address := range addresses {
-		body += fmt.Sprintf("  - name: 机器%d\n    kind: friend\n    addresses: [\"%s\"]\n", index, address)
+		host, rawPort, err := net.SplitHostPort(address)
+		if err != nil {
+			t.Fatalf("地址 %q 没有端口：%v", address, err)
+		}
+		port, err := strconv.Atoi(rawPort)
+		if err != nil {
+			t.Fatalf("端口 %q 不是数字：%v", rawPort, err)
+		}
+		body += fmt.Sprintf("  - name: 机器%d\n    host: %s\n    port: %d\n    protocol: tcp\n", index, host, port)
 	}
 	return parseSource(t, body)
 }
@@ -73,19 +82,19 @@ func TestRefreshBuildsSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("探测失败：%v", err)
 	}
-	if snapshot.Summary.Total != 2 || snapshot.Summary.Online != 1 || snapshot.Summary.Offline != 1 {
-		t.Fatalf("概览不对：%+v", snapshot.Summary)
+	if snapshot.ServicesSummary.Total != 2 || snapshot.ServicesSummary.Online != 1 || snapshot.ServicesSummary.Offline != 1 {
+		t.Fatalf("概览不对：%+v", snapshot.ServicesSummary)
 	}
-	if len(snapshot.Groups) != 1 || snapshot.Groups[0].Category.ID != "friend" || snapshot.Groups[0].Online != 1 {
-		t.Fatalf("分组不对：%+v", snapshot.Groups)
+	if len(snapshot.ServicesGroups) != 1 || snapshot.ServicesGroups[0].Category.ID != "service" || snapshot.ServicesGroups[0].Online != 1 {
+		t.Fatalf("分组不对：%+v", snapshot.ServicesGroups)
 	}
-	if !snapshot.Peers[0].Online || snapshot.Peers[0].LatencyMs == nil {
-		t.Fatalf("第一台应该通：%+v", snapshot.Peers[0])
+	if !snapshot.Services[0].Online || snapshot.Services[0].LatencyMs == nil {
+		t.Fatalf("第一个服务应该通：%+v", snapshot.Services[0])
 	}
-	if snapshot.Peers[1].Online || snapshot.Peers[1].Addresses[0].Status != core.StatusDown {
-		t.Fatalf("第二台应该不通：%+v", snapshot.Peers[1])
+	if snapshot.Services[1].Online || snapshot.Services[1].Status != core.StatusDown {
+		t.Fatalf("第二个服务应该不通：%+v", snapshot.Services[1])
 	}
-	if snapshot.Method != core.MethodTCP || snapshot.GeneratedAt.IsZero() {
+	if snapshot.GeneratedAt.IsZero() {
 		t.Fatalf("快照元信息不对：%+v", snapshot)
 	}
 }
@@ -96,7 +105,7 @@ func TestRefreshBuildsSnapshot(t *testing.T) {
 const unresolvable = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.invalid"
 
 func TestProbeFailureSurfaces(t *testing.T) {
-	source := parseSource(t, fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"%s:1234\"]\n", unresolvable))
+	source := parseSource(t, fmt.Sprintf("probe:\n  timeout: 0.3\nservices:\n  - name: 小明\n    host: %s\n    port: 1234\n    protocol: tcp\n", unresolvable))
 	monitor := NewMonitor(source, "", 0)
 	_, err := monitor.Refresh()
 	if err == nil {
@@ -189,8 +198,8 @@ func TestStreamLoopKeepsGoingAfterProbeFailure(t *testing.T) {
 			t.Fatalf("写配置失败：%v", err)
 		}
 	}
-	bad := fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.2\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [\"%s:1\"]\n", unresolvable)
-	good := "peers:\n  - name: 小明\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n"
+	bad := fmt.Sprintf("probe:\n  timeout: 0.2\nservices:\n  - name: 小明\n    host: %s\n    port: 1\n    protocol: tcp\n", unresolvable)
+	good := "services:\n  - name: 小明\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n"
 	write(bad)
 	monitor := NewMonitor(parseSource(t, bad), sourceFile, 10*time.Millisecond)
 	monitor.SetSnapshotView(viewStub)
@@ -263,8 +272,8 @@ func TestReload(t *testing.T) {
 			t.Fatalf("写配置失败：%v", err)
 		}
 	}
-	write("peers:\n  - name: 小明\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n")
-	source, err := core.ParseSource(sourceFile, []byte("peers:\n  - name: 小明\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n"))
+	write("services:\n  - name: 小明\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n")
+	source, err := core.ParseSource(sourceFile, []byte("services:\n  - name: 小明\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n"))
 	if err != nil {
 		t.Fatalf("解析失败：%v", err)
 	}
@@ -274,24 +283,24 @@ func TestReload(t *testing.T) {
 		t.Fatalf("探测失败：%v", err)
 	}
 
-	write("peers:\n  - name: 小明\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n  - name: 小红\n    kind: friend\n    addresses: [\"127.0.0.1:2\"]\n")
+	write("services:\n  - name: 小明\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n  - name: 小红\n    host: 127.0.0.1\n    port: 2\n    protocol: tcp\n")
 	reloaded, snapshot, err := monitor.Reload()
 	if err != nil {
 		t.Fatalf("重载失败：%v", err)
 	}
-	if len(reloaded.Peers) != 2 || monitor.ReloadCount() != 1 {
-		t.Fatalf("重载结果不对：%d / %d", len(reloaded.Peers), monitor.ReloadCount())
+	if len(reloaded.Services) != 2 || monitor.ReloadCount() != 1 {
+		t.Fatalf("重载结果不对：%d / %d", len(reloaded.Services), monitor.ReloadCount())
 	}
-	if snapshot == nil || len(snapshot.Peers) != 2 {
+	if snapshot == nil || len(snapshot.Services) != 2 {
 		t.Fatalf("重载成功就该拿到新配置探出来的快照，现在 %+v", snapshot)
 	}
 
-	write("peers: 1\n")
+	write("services: 1\n")
 	if _, _, err := monitor.Reload(); err == nil {
 		t.Fatal("配置写坏了应该报错")
 	}
-	if got := len(monitor.Source().Peers); got != 2 {
-		t.Fatalf("写坏了要保留旧配置，现在有 %d 个条目", got)
+	if got := len(monitor.Source().Services); got != 2 {
+		t.Fatalf("写坏了要保留旧配置，现在有 %d 个服务", got)
 	}
 }
 
@@ -307,7 +316,15 @@ func TestReloadKeepsOldStateWhenProbeFails(t *testing.T) {
 		}
 	}
 	live := listenTCP(t)
-	good := fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小明\n    kind: friend\n    addresses: [%q]\n", live)
+	host, rawPort, err := net.SplitHostPort(live)
+	if err != nil {
+		t.Fatalf("监听地址没有端口：%v", err)
+	}
+	port, err := strconv.Atoi(rawPort)
+	if err != nil {
+		t.Fatalf("端口不是数字：%v", err)
+	}
+	good := fmt.Sprintf("probe:\n  timeout: 0.3\nservices:\n  - name: 小明\n    host: %s\n    port: %d\n    protocol: tcp\n", host, port)
 	write(good)
 	monitor := NewMonitor(parseSource(t, good), sourceFile, 0)
 	monitor.SetSnapshotView(viewStub)
@@ -317,12 +334,12 @@ func TestReloadKeepsOldStateWhenProbeFails(t *testing.T) {
 	}
 
 	// 能解析，但域名解析不了：一轮探测整体失败
-	write(fmt.Sprintf("probe:\n  method: tcp\n  timeout: 0.3\npeers:\n  - name: 小红\n    kind: friend\n    addresses: [\"%s:1\"]\n  - name: 小刚\n    kind: friend\n    addresses: [%q]\n", unresolvable, live))
+	write(fmt.Sprintf("probe:\n  timeout: 0.3\nservices:\n  - name: 小红\n    host: %s\n    port: 1\n    protocol: tcp\n  - name: 小刚\n    host: %s\n    port: %d\n    protocol: tcp\n", unresolvable, host, port))
 	if _, _, err := monitor.Reload(); err == nil {
 		t.Fatal("探测失败的重载应该回错误")
 	}
-	if got := len(monitor.Source().Peers); got != 1 || monitor.Source().Peers[0].Name != "小明" {
-		t.Fatalf("重载失败后旧配置应该继续生效，现在有 %d 个条目", got)
+	if got := len(monitor.Source().Services); got != 1 || monitor.Source().Services[0].Name != "小明" {
+		t.Fatalf("重载失败后旧配置应该继续生效，现在有 %d 个服务", got)
 	}
 	current := monitor.Current()
 	if current == nil || current.GeneratedAt != before.GeneratedAt {

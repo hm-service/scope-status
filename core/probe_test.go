@@ -4,96 +4,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/hm-service/scope-status/i18n"
 )
-
-func TestSplitHostPort(t *testing.T) {
-	cases := []struct {
-		address string
-		want    int
-	}{
-		{"10.0.0.1:51820", 51820},
-		{"10.0.0.1", 80},
-		{"10.0.0.1:abc", 80},
-		{"::1", 80},
-	}
-	for _, testCase := range cases {
-		_, port := splitHostPort(testCase.address, 80)
-		if port != testCase.want {
-			t.Errorf("splitHostPort(%q) 的端口 = %d，想要 %d", testCase.address, port, testCase.want)
-		}
-	}
-}
-
-func TestPingFailureDetail(t *testing.T) {
-	cases := []struct {
-		name   string
-		stdout string
-		stderr string
-		code   int
-		key    i18n.Key
-	}{
-		{"全丢包", "3 packets transmitted, 3 received, 100% packet loss, time 0ms", "", 1, i18n.KeyDetailICMPNoReply},
-		{"解析失败", "", "ping: unknown host nope.invalid", 2, i18n.KeyDetailDNSFailed},
-		{"网络不可达", "connect: Network is unreachable", "", 2, i18n.KeyDetailUnreachable},
-		{"其它退出码", "something else", "", 3, i18n.KeyDetailPingExit},
-	}
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			detail := pingFailureDetail(testCase.stdout, testCase.stderr, testCase.code)
-			if detail.Key != testCase.key {
-				t.Fatalf("错误键 = %q，想要 %q", detail.Key, testCase.key)
-			}
-		})
-	}
-}
-
-func TestProbeAddressTCP(t *testing.T) {
-	listener := listenTCP(t)
-	address := listener.Addr().String()
-	result, err := ProbeAddress(address, ProbeConfig{Method: MethodTCP, Timeout: time.Second})
-	if err != nil {
-		t.Fatalf("探测失败：%v", err)
-	}
-	if !result.Online() || result.LatencyMs == nil || result.Method != MethodTCP {
-		t.Fatalf("结果不对：%+v", result)
-	}
-
-	closed := listenTCP(t)
-	deadAddress := closed.Addr().String()
-	closed.Close()
-	result, err = ProbeAddress(deadAddress, ProbeConfig{Method: MethodTCP, Timeout: time.Second})
-	if err != nil {
-		t.Fatalf("探测失败：%v", err)
-	}
-	if result.Online() || result.Detail == nil || result.Detail.Key != i18n.KeyDetailTCPFailed {
-		t.Fatalf("关掉的端口应该算不通：%+v", result)
-	}
-}
-
-func TestProbeAddressHTTP(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-	}))
-	defer server.Close()
-	result, err := ProbeAddress(strings.TrimPrefix(server.URL, "http://"), ProbeConfig{Method: MethodHTTP, Timeout: 2 * time.Second})
-	if err != nil {
-		t.Fatalf("探测失败：%v", err)
-	}
-	if !result.Online() {
-		t.Fatalf("回了 503 说明端口是通的：%+v", result)
-	}
-	if result.Detail == nil || result.Detail.Key != i18n.KeyDetailHTTPStatus {
-		t.Fatalf("详情不对：%+v", result.Detail)
-	}
-}
 
 func TestProbeLink(t *testing.T) {
 	cases := []struct {
@@ -238,29 +155,6 @@ func TestProbeServiceQ3(t *testing.T) {
 	}
 	if result.Online() || result.Detail.Key != i18n.KeyDetailUDPBadReply {
 		t.Fatalf("不是 Q3 的回包该算不通：%+v", result)
-	}
-}
-
-func TestProbeAddressICMP(t *testing.T) {
-	if _, err := exec.LookPath("ping"); err != nil {
-		t.Skip("系统里没有 ping")
-	}
-	result, err := ProbeAddress("127.0.0.1", ProbeConfig{Method: MethodICMP, Timeout: time.Second, Count: 1})
-	if err != nil {
-		t.Fatalf("探测失败：%v", err)
-	}
-	if !result.Online() || result.LatencyMs == nil {
-		t.Fatalf("回环地址应该通：%+v", result)
-	}
-}
-
-func TestProbeAddressUnknownMethod(t *testing.T) {
-	_, err := ProbeAddress("127.0.0.1", ProbeConfig{Method: "arp"})
-	if err == nil {
-		t.Fatal("不认识的探测方式应该报错")
-	}
-	if key := errorKey(t, err); key != i18n.KeyProbeMethod {
-		t.Fatalf("错误键 = %q", key)
 	}
 }
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import LinksPanel from './components/LinksPanel.vue'
 import MessagesPanel from './components/MessagesPanel.vue'
-import NetworkPanel from './components/NetworkPanel.vue'
 import ServicesPanel from './components/ServicesPanel.vue'
 import SummaryBars from './components/SummaryBars.vue'
 import TabsBar from './components/TabsBar.vue'
@@ -15,7 +14,6 @@ import { footerVisible, state } from './store'
     <SummaryBars />
     <TabsBar />
     <main>
-      <NetworkPanel />
       <LinksPanel />
       <ServicesPanel />
       <MessagesPanel />

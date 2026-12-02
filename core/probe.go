@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,105 +46,6 @@ func (r ProbeResult) Online() bool { return r.Status == StatusUp }
 func latency(started int64, now int64) *float64 {
 	value := float64(now-started) / 1e6
 	return &value
-}
-
-// ProbeAddress 按 probe 配置探测一个内网地址。
-func ProbeAddress(address string, config ProbeConfig) (ProbeResult, error) {
-	switch config.Method {
-	case MethodICMP:
-		return probeICMP(address, config)
-	case MethodTCP:
-		return probeTCP(address, config)
-	case MethodHTTP:
-		return probeHTTP(address, config)
-	default:
-		return ProbeResult{}, BadRequest(i18n.KeyProbeMethod, config.Method)
-	}
-}
-
-var rttRe = regexp.MustCompile(`(?i)time[=<]([\d.]+)\s*ms`)
-
-func probeICMP(address string, config ProbeConfig) (ProbeResult, error) {
-	pingPath, err := lookPath("ping")
-	if err != nil {
-		return ProbeResult{}, ServerError(i18n.KeyProbeNoPing)
-	}
-	wait := max(1, int(config.Timeout.Seconds()))
-	timeout := config.Timeout + 3*time.Second // ping 自己会超时，这里再放宽 3 秒兜底
-	started := nowNanos()
-	stdout, stderr, code, err := runCommand(pingPath,
-		[]string{"-n", "-c", strconv.Itoa(config.Count), "-W", strconv.Itoa(wait), address}, timeout)
-	if err != nil {
-		return ProbeResult{}, ServerError(i18n.KeyProbeMethod, err.Error())
-	}
-	elapsed := latency(started, nowNanos())
-	if code == 0 {
-		if match := rttRe.FindStringSubmatch(stdout); match != nil {
-			if parsed, err := strconv.ParseFloat(match[1], 64); err == nil {
-				elapsed = &parsed
-			}
-		}
-		return ProbeResult{Address: address, Status: StatusUp, LatencyMs: elapsed, Method: MethodICMP}, nil
-	}
-	return ProbeResult{Address: address, Status: StatusDown, Detail: pingFailureDetail(stdout, stderr, code), Method: MethodICMP}, nil
-}
-
-func pingFailureDetail(stdout, stderr string, code int) *Text {
-	text := strings.ToLower(stdout + "\n" + stderr)
-	switch {
-	case strings.Contains(text, "100% packet loss"), strings.Contains(text, "100% loss"):
-		return NewText(i18n.KeyDetailICMPNoReply)
-	case strings.Contains(text, "unknown host"), strings.Contains(text, "name or service not known"):
-		return NewText(i18n.KeyDetailDNSFailed)
-	case strings.Contains(text, "network is unreachable"):
-		return NewText(i18n.KeyDetailUnreachable)
-	default:
-		return NewText(i18n.KeyDetailPingExit, code)
-	}
-}
-
-func probeTCP(address string, config ProbeConfig) (ProbeResult, error) {
-	host, port := splitHostPort(address, config.Port)
-	started := nowNanos()
-	conn, err := net.DialTimeout(ProtocolTCP, net.JoinHostPort(host, strconv.Itoa(port)), config.Timeout)
-	if err == nil {
-		conn.Close()
-		return ProbeResult{Address: address, Status: StatusUp, LatencyMs: latency(started, nowNanos()), Method: MethodTCP}, nil
-	}
-	if isDNSError(err) {
-		return ProbeResult{}, ServerError(i18n.KeyProbeDNS, address)
-	}
-	if isTimeout(err) {
-		return ProbeResult{Address: address, Status: StatusDown, Detail: NewText(i18n.KeyDetailTCPTimeout, port), Method: MethodTCP}, nil
-	}
-	return ProbeResult{Address: address, Status: StatusDown, Detail: NewText(i18n.KeyDetailTCPFailed, err.Error()), Method: MethodTCP}, nil
-}
-
-func probeHTTP(address string, config ProbeConfig) (ProbeResult, error) {
-	host, port := splitHostPort(address, config.Port)
-	scheme := "http"
-	if port == 443 {
-		scheme = "https"
-	}
-	started := nowNanos()
-	client := &http.Client{Timeout: config.Timeout}
-	response, err := client.Do(newProbeRequest(scheme+"://"+net.JoinHostPort(host, strconv.Itoa(port))+"/", "text/html"))
-	elapsed := latency(started, nowNanos())
-	if err != nil {
-		if isDNSError(err) {
-			return ProbeResult{}, ServerError(i18n.KeyProbeDNS, address)
-		}
-		if isTimeout(err) {
-			return ProbeResult{Address: address, Status: StatusDown, Detail: NewText(i18n.KeyDetailHTTPTimeout), Method: MethodHTTP}, nil
-		}
-		return ProbeResult{Address: address, Status: StatusDown, Detail: NewText(i18n.KeyDetailHTTPFailed, err.Error()), Method: MethodHTTP}, nil
-	}
-	defer drain(response)
-	result := ProbeResult{Address: address, Status: StatusUp, LatencyMs: elapsed, Method: MethodHTTP}
-	if response.StatusCode >= 400 {
-		result.Detail = NewText(i18n.KeyDetailHTTPStatus, response.StatusCode)
-	}
-	return result, nil
 }
 
 // ProbeService 按协议探测一个服务的活性：tcp 能连上算通；udp / a2s / q3 都是「发一问、
@@ -338,16 +238,6 @@ func newProbeRequest(target, accept string) *http.Request {
 func drain(response *http.Response) {
 	io.Copy(io.Discard, io.LimitReader(response.Body, 64*1024))
 	response.Body.Close()
-}
-
-func splitHostPort(address string, defaultPort int) (string, int) {
-	if strings.Count(address, ":") == 1 && !strings.HasPrefix(address, "[") {
-		host, rawPort, _ := strings.Cut(address, ":")
-		if port, err := strconv.Atoi(rawPort); err == nil {
-			return host, port
-		}
-	}
-	return address, defaultPort
 }
 
 func isDNSError(err error) bool {

@@ -354,46 +354,18 @@ main { padding-bottom: 8px; }
 }
 .is-up .latency { color: var(--text); font-weight: 600; }
 
-/* 地址列：等宽普通文字，不再用胶囊 */
-.addr-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;  /* 内容贴右，和「最低延迟」列相邻，不在列里浮空 */
-  gap: 3px;
-  min-width: 0;
-}
-
-/* 每个地址一行：固定列宽（IP / 延迟），所有行同构，绝不随内容浮动 */
-.addr-row,
+/* 「最低延迟」列：值右对齐 */
 .latency-cell {
   display: inline-grid;
-  grid-template-columns: var(--col-addr-ip, 84px) var(--col-addr-lat, 62px);
   align-items: baseline;
-  justify-content: end;
-  gap: 0 var(--col-addr-gap, 12px);
+  justify-content: stretch;
+  justify-items: stretch;
   white-space: nowrap;
 }
-
-/* 「最低延迟」列：值右对齐，和地址块里的延迟同一条基准线 */
-.latency-cell { justify-content: stretch; justify-items: stretch; }
 .latency-value { display: block; width: 100%; text-align: right; }
 
-/* 下面两个是移动端卡片版式专用（桌面端表头已经说明了列含义） */
+/* 移动端卡片版式专用（桌面端表头已经说明了列含义） */
 .latency-label { display: none; }
-.status-count { display: none; }
-.addr-ip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.addr-row.is-up .addr-ip { color: var(--text); }
-.addr-lat {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.addr-row.is-up .addr-lat { color: var(--up); }
 
 /* 游戏行：连接命令 */
 .cmd-cell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
@@ -743,7 +715,7 @@ main { padding-bottom: 8px; }
   .group-chevron { order: 4; display: inline-block; margin-left: 2px; }
   .group.is-collapsed .group-chevron { transform: rotate(-90deg); }
 
-  /* 设备行：名字 + 最低延迟 一行、状态一行、地址各占一行 */
+  /* 行卡片版式：名字 + 最低延迟 一行、状态一行、地址各占一行 */
   .thead { display: none; }
   .row-main {
     display: grid;
@@ -763,9 +735,6 @@ main { padding-bottom: 8px; }
   .latency { grid-area: latency; align-self: start; justify-items: end; gap: 1px; text-align: right; }
   .latency-value { font-size: 15px; font-weight: 650; }
   .latency-label { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
-  .status-count { color: var(--muted); font-size: 12px; }
-  .addr-cell { grid-area: addr; align-items: flex-start; justify-items: start; margin-top: 8px; gap: 2px; }
-  .addr-row { justify-content: start; }
   .cmd-cell { grid-area: addr; justify-content: flex-start; margin-top: 8px; }
   .connect-cmd { white-space: normal; overflow-wrap: anywhere; }
   /* 属性：名称一行（复制按钮靠右），值单独占满一行，长值在框内折行，绝不错位 */

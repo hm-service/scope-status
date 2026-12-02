@@ -25,72 +25,48 @@ func (k Key) String() string { return string(k) }
 
 // 配置解析。
 const (
-	KeyConfigMissing                 Key = "config.error.missing"
-	KeyConfigUnreadable              Key = "config.error.unreadable"
-	KeyConfigEmpty                   Key = "config.error.empty"
-	KeyConfigNotMapping              Key = "config.error.not-mapping"
-	KeyConfigSyntax                  Key = "config.error.syntax"
-	KeyConfigDuplicateKey            Key = "config.error.duplicate-key"
-	KeyConfigTitle                   Key = "config.error.title"
-	KeyConfigPeersNotList            Key = "config.error.peers-not-list"
-	KeyConfigPeerNotObject           Key = "config.error.peer-not-object"
-	KeyConfigPeerName                Key = "config.error.peer-name"
-	KeyConfigPeerNote                Key = "config.error.peer-note"
-	KeyConfigPeerKind                Key = "config.error.peer-kind"
-	KeyConfigCloudServersNotList     Key = "config.error.cloud-servers-not-list"
-	KeyConfigCloudServerNotObject    Key = "config.error.cloud-server-not-object"
-	KeyConfigCloudServerName         Key = "config.error.cloud-server-name"
-	KeyConfigCloudServerCore         Key = "config.error.cloud-server-core"
-	KeyConfigCloudServerCoreMultiple Key = "config.error.cloud-server-core-multiple"
-	KeyConfigCloudServerAddress      Key = "config.error.cloud-server-address"
-	KeyConfigAddressesMissing        Key = "config.error.addresses-missing"
-	KeyConfigAddressesNotList        Key = "config.error.addresses-not-list"
-	KeyConfigAddressesEmpty          Key = "config.error.addresses-empty"
-	KeyConfigAddressInvalid          Key = "config.error.address-invalid"
-	KeyConfigHostInvalid             Key = "config.error.host-invalid"
-	KeyConfigCategoryType            Key = "config.error.category-type"
-	KeyConfigPropsNotMapping         Key = "config.error.properties-not-mapping"
-	KeyConfigPropEmptyName           Key = "config.error.property-empty-name"
-	KeyConfigPropNotScalar           Key = "config.error.property-not-scalar"
-	KeyConfigServicesNotList         Key = "config.error.services-not-list"
-	KeyConfigServiceNotObject        Key = "config.error.service-not-object"
-	KeyConfigServiceName             Key = "config.error.service-name"
-	KeyConfigServiceHost             Key = "config.error.service-host"
-	KeyConfigServicePort             Key = "config.error.service-port"
-	KeyConfigServicePortRange        Key = "config.error.service-port-range"
-	KeyConfigServiceProtocol         Key = "config.error.service-protocol"
-	KeyConfigServicePayload          Key = "config.error.service-payload"
-	KeyConfigServicePayloadMissing   Key = "config.error.service-payload-missing"
-	KeyConfigServicePayloadUnused    Key = "config.error.service-payload-unused"
-	KeyConfigServiceConnectCmd       Key = "config.error.service-connect-cmd"
-	KeyConfigLinksNotList            Key = "config.error.links-not-list"
-	KeyConfigLinkNotObject           Key = "config.error.link-not-object"
-	KeyConfigLinkName                Key = "config.error.link-name"
-	KeyConfigLinkURL                 Key = "config.error.link-url"
-	KeyConfigLinkURLInvalid          Key = "config.error.link-url-invalid"
-	KeyConfigLinkProbeURL            Key = "config.error.link-probe-url"
-	KeyConfigLinkExpectStatus        Key = "config.error.link-expect-status"
-	KeyConfigLinkExpectStatusRange   Key = "config.error.link-expect-status-range"
-	KeyConfigProbeNotMapping         Key = "config.error.probe-not-mapping"
-	KeyConfigProbeMethod             Key = "config.error.probe-method"
-	KeyConfigProbeTimeout            Key = "config.error.probe-timeout"
-	KeyConfigProbeTimeoutRange       Key = "config.error.probe-timeout-range"
-	KeyConfigProbePort               Key = "config.error.probe-port"
-	KeyConfigProbePortRange          Key = "config.error.probe-port-range"
-	KeyConfigProbeConcurrency        Key = "config.error.probe-concurrency"
-	KeyConfigProbeCount              Key = "config.error.probe-count"
+	KeyConfigMissing               Key = "config.error.missing"
+	KeyConfigUnreadable            Key = "config.error.unreadable"
+	KeyConfigEmpty                 Key = "config.error.empty"
+	KeyConfigNotMapping            Key = "config.error.not-mapping"
+	KeyConfigSyntax                Key = "config.error.syntax"
+	KeyConfigDuplicateKey          Key = "config.error.duplicate-key"
+	KeyConfigTitle                 Key = "config.error.title"
+	KeyConfigHostInvalid           Key = "config.error.host-invalid"
+	KeyConfigCategoryType          Key = "config.error.category-type"
+	KeyConfigPropsNotMapping       Key = "config.error.properties-not-mapping"
+	KeyConfigPropEmptyName         Key = "config.error.property-empty-name"
+	KeyConfigPropNotScalar         Key = "config.error.property-not-scalar"
+	KeyConfigServicesNotList       Key = "config.error.services-not-list"
+	KeyConfigServiceNotObject      Key = "config.error.service-not-object"
+	KeyConfigServiceName           Key = "config.error.service-name"
+	KeyConfigServiceHost           Key = "config.error.service-host"
+	KeyConfigServicePort           Key = "config.error.service-port"
+	KeyConfigServicePortRange      Key = "config.error.service-port-range"
+	KeyConfigServiceProtocol       Key = "config.error.service-protocol"
+	KeyConfigServicePayload        Key = "config.error.service-payload"
+	KeyConfigServicePayloadMissing Key = "config.error.service-payload-missing"
+	KeyConfigServicePayloadUnused  Key = "config.error.service-payload-unused"
+	KeyConfigServiceConnectCmd     Key = "config.error.service-connect-cmd"
+	KeyConfigLinksNotList          Key = "config.error.links-not-list"
+	KeyConfigLinkNotObject         Key = "config.error.link-not-object"
+	KeyConfigLinkName              Key = "config.error.link-name"
+	KeyConfigLinkURL               Key = "config.error.link-url"
+	KeyConfigLinkURLInvalid        Key = "config.error.link-url-invalid"
+	KeyConfigLinkProbeURL          Key = "config.error.link-probe-url"
+	KeyConfigLinkExpectStatus      Key = "config.error.link-expect-status"
+	KeyConfigLinkExpectStatusRange Key = "config.error.link-expect-status-range"
+	KeyConfigProbeNotMapping       Key = "config.error.probe-not-mapping"
+	KeyConfigProbeTimeout          Key = "config.error.probe-timeout"
+	KeyConfigProbeTimeoutRange     Key = "config.error.probe-timeout-range"
+	KeyConfigProbeConcurrency      Key = "config.error.probe-concurrency"
 )
 
 // 探测。
 const (
-	KeyProbeNoPing        Key = "probe.error.no-ping"
 	KeyProbeDNS           Key = "probe.error.dns"
 	KeyProbeMethod        Key = "probe.error.method"
 	KeyProbeProtocol      Key = "probe.error.protocol"
-	KeyDetailICMPNoReply  Key = "probe.detail.icmp-no-reply"
-	KeyDetailDNSFailed    Key = "probe.detail.dns-failed"
-	KeyDetailUnreachable  Key = "probe.detail.network-unreachable"
-	KeyDetailPingExit     Key = "probe.detail.ping-exit"
 	KeyDetailTCPTimeout   Key = "probe.detail.tcp-timeout"
 	KeyDetailTCPFailed    Key = "probe.detail.tcp-failed"
 	KeyDetailTCPRefused   Key = "probe.detail.tcp-refused"
@@ -169,69 +145,45 @@ const (
 )
 
 var zh = map[Key]string{
-	KeyConfigMissing:                 "配置文件不存在：%s",
-	KeyConfigUnreadable:              "读不了配置文件 %s：%s",
-	KeyConfigEmpty:                   "%s 是空文件",
-	KeyConfigNotMapping:              "%s 顶层必须是 mapping 或数组",
-	KeyConfigSyntax:                  "%s 不是合法 YAML：%s",
-	KeyConfigDuplicateKey:            "%s 里 %s 出现了两次",
-	KeyConfigTitle:                   "title 必须是字符串",
-	KeyConfigPeersNotList:            "peers 必须是数组",
-	KeyConfigPeerNotObject:           "peers[%d] 必须是对象",
-	KeyConfigPeerName:                "第 %d 项缺少非空字符串字段 name",
-	KeyConfigPeerNote:                "条目 %s 的 note 必须是字符串",
-	KeyConfigPeerKind:                "条目 %s 的 kind 只能是 friend / server",
-	KeyConfigCloudServersNotList:     "cloud_servers 必须是数组",
-	KeyConfigCloudServerNotObject:    "cloud_servers[%d] 必须是对象",
-	KeyConfigCloudServerName:         "cloud_servers 第 %d 项缺少非空字符串字段 name",
-	KeyConfigCloudServerCore:         "云服务器 %s 的 core 必须是布尔值",
-	KeyConfigCloudServerCoreMultiple: "core: true 只能有一个，现在是 %s 和 %s",
-	KeyConfigCloudServerAddress:      "云服务器 %s 的 private / public 至少要有一个地址",
-	KeyConfigAddressesMissing:        "条目 %s 缺少 addresses",
-	KeyConfigAddressesNotList:        "条目 %s 的 addresses 必须是非空数组",
-	KeyConfigAddressesEmpty:          "条目 %s 的 addresses 里没有有效地址",
-	KeyConfigAddressInvalid:          "%s 的%s %s 不是合法 IP 或域名",
-	KeyConfigHostInvalid:             "服务 %s 的 host %s 不是合法 IP 或域名",
-	KeyConfigCategoryType:            "%s 的 category 必须是字符串",
-	KeyConfigPropsNotMapping:         "%s 的 properties 必须是「名称: 值」的映射",
-	KeyConfigPropEmptyName:           "%s 的 properties 里有空名称",
-	KeyConfigPropNotScalar:           "%s 的 properties 里 %s 的值不是标量",
-	KeyConfigServicesNotList:         "services 必须是数组",
-	KeyConfigServiceNotObject:        "services[%d] 必须是对象",
-	KeyConfigServiceName:             "services[%d] 缺少非空字符串字段 name",
-	KeyConfigServiceHost:             "服务 %s 缺少非空字符串字段 host",
-	KeyConfigServicePort:             "服务 %s 的 port 必须是整数",
-	KeyConfigServicePortRange:        "服务 %s 的 port 超出 1-65535",
-	KeyConfigServiceProtocol:         "服务 %s 的 protocol 只支持 udp / tcp / a2s / q3，收到 %s",
-	KeyConfigServiceConnectCmd:       "服务 %s 的 connect_cmd 必须是字符串",
-	KeyConfigServicePayload:          "服务 %s 的 payload 必须是十六进制字节（可以空格分隔）",
-	KeyConfigServicePayloadMissing:   "服务 %s 是 udp 协议，必须写 payload：UDP 没有握手，空包发过去谁都不会答",
-	KeyConfigServicePayloadUnused:    "服务 %s 的协议是 %s，自带查询载荷，不要写 payload",
-	KeyConfigLinksNotList:            "links 必须是数组",
-	KeyConfigLinkNotObject:           "links[%d] 必须是对象",
-	KeyConfigLinkName:                "links[%d] 缺少非空字符串字段 name",
-	KeyConfigLinkURL:                 "链接 %s 缺少非空字符串字段 url",
-	KeyConfigLinkURLInvalid:          "链接 %s 的%s %s 必须是 http(s):// 开头的完整地址",
-	KeyConfigLinkProbeURL:            "链接 %s 的 probe_url 必须是字符串",
-	KeyConfigLinkExpectStatus:        "链接 %s 的 expect_status 必须是整数",
-	KeyConfigLinkExpectStatusRange:   "链接 %s 的 expect_status 超出 100-599",
-	KeyConfigProbeNotMapping:         "probe 必须是对象",
-	KeyConfigProbeMethod:             "probe.method 只支持 icmp / tcp / http，收到 %s",
-	KeyConfigProbeTimeout:            "probe.timeout 必须是数字（秒）",
-	KeyConfigProbeTimeoutRange:       "probe.timeout 必须大于 0 且不超过 60 秒，收到 %v",
-	KeyConfigProbePort:               "probe.port 必须是整数",
-	KeyConfigProbePortRange:          "probe.port 超出 1-65535，收到 %d",
-	KeyConfigProbeConcurrency:        "probe.concurrency 必须是整数",
-	KeyConfigProbeCount:              "probe.count 必须是整数",
+	KeyConfigMissing:               "配置文件不存在：%s",
+	KeyConfigUnreadable:            "读不了配置文件 %s：%s",
+	KeyConfigEmpty:                 "%s 是空文件",
+	KeyConfigNotMapping:            "%s 顶层必须是 mapping",
+	KeyConfigSyntax:                "%s 不是合法 YAML：%s",
+	KeyConfigDuplicateKey:          "%s 里 %s 出现了两次",
+	KeyConfigTitle:                 "title 必须是字符串",
+	KeyConfigHostInvalid:           "服务 %s 的 host %s 不是合法 IP 或域名",
+	KeyConfigCategoryType:          "%s 的 category 必须是字符串",
+	KeyConfigPropsNotMapping:       "%s 的 properties 必须是「名称: 值」的映射",
+	KeyConfigPropEmptyName:         "%s 的 properties 里有空名称",
+	KeyConfigPropNotScalar:         "%s 的 properties 里 %s 的值不是标量",
+	KeyConfigServicesNotList:       "services 必须是数组",
+	KeyConfigServiceNotObject:      "services[%d] 必须是对象",
+	KeyConfigServiceName:           "services[%d] 缺少非空字符串字段 name",
+	KeyConfigServiceHost:           "服务 %s 缺少非空字符串字段 host",
+	KeyConfigServicePort:           "服务 %s 的 port 必须是整数",
+	KeyConfigServicePortRange:      "服务 %s 的 port 超出 1-65535",
+	KeyConfigServiceProtocol:       "服务 %s 的 protocol 只支持 udp / tcp / a2s / q3，收到 %s",
+	KeyConfigServiceConnectCmd:     "服务 %s 的 connect_cmd 必须是字符串",
+	KeyConfigServicePayload:        "服务 %s 的 payload 必须是十六进制字节（可以空格分隔）",
+	KeyConfigServicePayloadMissing: "服务 %s 是 udp 协议，必须写 payload：UDP 没有握手，空包发过去谁都不会答",
+	KeyConfigServicePayloadUnused:  "服务 %s 的协议是 %s，自带查询载荷，不要写 payload",
+	KeyConfigLinksNotList:          "links 必须是数组",
+	KeyConfigLinkNotObject:         "links[%d] 必须是对象",
+	KeyConfigLinkName:              "links[%d] 缺少非空字符串字段 name",
+	KeyConfigLinkURL:               "链接 %s 缺少非空字符串字段 url",
+	KeyConfigLinkURLInvalid:        "链接 %s 的%s %s 必须是 http(s):// 开头的完整地址",
+	KeyConfigLinkProbeURL:          "链接 %s 的 probe_url 必须是字符串",
+	KeyConfigLinkExpectStatus:      "链接 %s 的 expect_status 必须是整数",
+	KeyConfigLinkExpectStatusRange: "链接 %s 的 expect_status 超出 100-599",
+	KeyConfigProbeNotMapping:       "probe 必须是对象",
+	KeyConfigProbeTimeout:          "probe.timeout 必须是数字（秒）",
+	KeyConfigProbeTimeoutRange:     "probe.timeout 必须大于 0 且不超过 60 秒，收到 %v",
+	KeyConfigProbeConcurrency:      "probe.concurrency 必须是整数",
 
-	KeyProbeNoPing:        "系统里没有 ping 命令，把 probe.method 改成 tcp 吧",
 	KeyProbeDNS:           "%s 解析失败",
 	KeyProbeMethod:        "不支持的探测方式：%s",
 	KeyProbeProtocol:      "不支持的协议：%s",
-	KeyDetailICMPNoReply:  "无 ICMP 应答",
-	KeyDetailDNSFailed:    "域名解析失败",
-	KeyDetailUnreachable:  "网络不可达（WireGuard 隧道未建立？）",
-	KeyDetailPingExit:     "ping 退出码 %d",
 	KeyDetailTCPTimeout:   "TCP %d 超时",
 	KeyDetailTCPFailed:    "TCP 连不上：%s",
 	KeyDetailTCPRefused:   "端口拒绝连接（%s）",
@@ -287,7 +239,7 @@ var zh = map[Key]string{
 	KeyHTTPNoFlush:          "这个连接不支持流式推送",
 	KeyHTTPBusy:             "服务繁忙，稍后再试",
 	KeyHTTPMethodNotAllowed: "不支持的方法：%s",
-	KeyReloadOK:             "已重新加载 %d 个条目 / %d 个服务 / %d 个网站",
+	KeyReloadOK:             "已重新加载 %d 个服务 / %d 个网站",
 
 	KeyCategoryFriend:  "朋友",
 	KeyCategoryService: "服务",
@@ -301,69 +253,45 @@ var zh = map[Key]string{
 }
 
 var en = map[Key]string{
-	KeyConfigMissing:                 "config file not found: %s",
-	KeyConfigUnreadable:              "cannot read config file %s: %s",
-	KeyConfigEmpty:                   "%s is empty",
-	KeyConfigNotMapping:              "top level of %s must be a mapping or a list",
-	KeyConfigSyntax:                  "%s is not valid YAML: %s",
-	KeyConfigDuplicateKey:            "%s defines %s twice",
-	KeyConfigTitle:                   "title must be a string",
-	KeyConfigPeersNotList:            "peers must be a list",
-	KeyConfigPeerNotObject:           "peers[%d] must be a mapping",
-	KeyConfigPeerName:                "entry #%d has no non-empty string field name",
-	KeyConfigPeerNote:                "note of %s must be a string",
-	KeyConfigPeerKind:                "kind of %s must be friend / server",
-	KeyConfigCloudServersNotList:     "cloud_servers must be a list",
-	KeyConfigCloudServerNotObject:    "cloud_servers[%d] must be a mapping",
-	KeyConfigCloudServerName:         "cloud_servers #%d has no non-empty string field name",
-	KeyConfigCloudServerCore:         "core of cloud server %s must be a boolean",
-	KeyConfigCloudServerCoreMultiple: "core: true must appear once, now %s and %s",
-	KeyConfigCloudServerAddress:      "cloud server %s needs at least one address in private / public",
-	KeyConfigAddressesMissing:        "%s has no addresses",
-	KeyConfigAddressesNotList:        "addresses of %s must be a non-empty list",
-	KeyConfigAddressesEmpty:          "addresses of %s has no usable address",
-	KeyConfigAddressInvalid:          "%s of %s is neither an IP nor a domain: %s",
-	KeyConfigHostInvalid:             "host of service %s is neither an IP nor a domain: %s",
-	KeyConfigCategoryType:            "category of %s must be a string",
-	KeyConfigPropsNotMapping:         "properties of %s must be a name: value mapping",
-	KeyConfigPropEmptyName:           "properties of %s has an empty name",
-	KeyConfigPropNotScalar:           "value of property %s of %s is not a scalar",
-	KeyConfigServicesNotList:         "services must be a list",
-	KeyConfigServiceNotObject:        "services[%d] must be a mapping",
-	KeyConfigServiceName:             "services[%d] has no non-empty string field name",
-	KeyConfigServiceHost:             "service %s has no non-empty string field host",
-	KeyConfigServicePort:             "port of service %s must be an integer",
-	KeyConfigServicePortRange:        "port of service %s is out of 1-65535",
-	KeyConfigServiceProtocol:         "protocol of service %s must be udp / tcp / a2s / q3, got %s",
-	KeyConfigServiceConnectCmd:       "connect_cmd of service %s must be a string",
-	KeyConfigServicePayload:          "payload of service %s must be hex bytes (spaces allowed)",
-	KeyConfigServicePayloadMissing:   "service %s uses udp, payload is required: UDP has no handshake and nobody answers an empty datagram",
-	KeyConfigServicePayloadUnused:    "service %s uses protocol %s which carries its own query, drop payload",
-	KeyConfigLinksNotList:            "links must be a list",
-	KeyConfigLinkNotObject:           "links[%d] must be a mapping",
-	KeyConfigLinkName:                "links[%d] has no non-empty string field name",
-	KeyConfigLinkURL:                 "link %s has no non-empty string field url",
-	KeyConfigLinkURLInvalid:          "%s of link %s must be an absolute http(s):// URL: %s",
-	KeyConfigLinkProbeURL:            "probe_url of link %s must be a string",
-	KeyConfigLinkExpectStatus:        "expect_status of link %s must be an integer",
-	KeyConfigLinkExpectStatusRange:   "expect_status of link %s is out of 100-599",
-	KeyConfigProbeNotMapping:         "probe must be a mapping",
-	KeyConfigProbeMethod:             "probe.method must be icmp / tcp / http, got %s",
-	KeyConfigProbeTimeout:            "probe.timeout must be a number of seconds",
-	KeyConfigProbeTimeoutRange:       "probe.timeout must be greater than 0 and at most 60 seconds, got %v",
-	KeyConfigProbePort:               "probe.port must be an integer",
-	KeyConfigProbePortRange:          "probe.port is out of 1-65535, got %d",
-	KeyConfigProbeConcurrency:        "probe.concurrency must be an integer",
-	KeyConfigProbeCount:              "probe.count must be an integer",
+	KeyConfigMissing:               "config file not found: %s",
+	KeyConfigUnreadable:            "cannot read config file %s: %s",
+	KeyConfigEmpty:                 "%s is empty",
+	KeyConfigNotMapping:            "top level of %s must be a mapping",
+	KeyConfigSyntax:                "%s is not valid YAML: %s",
+	KeyConfigDuplicateKey:          "%s defines %s twice",
+	KeyConfigTitle:                 "title must be a string",
+	KeyConfigHostInvalid:           "host of service %s is neither an IP nor a domain: %s",
+	KeyConfigCategoryType:          "category of %s must be a string",
+	KeyConfigPropsNotMapping:       "properties of %s must be a name: value mapping",
+	KeyConfigPropEmptyName:         "properties of %s has an empty name",
+	KeyConfigPropNotScalar:         "value of property %s of %s is not a scalar",
+	KeyConfigServicesNotList:       "services must be a list",
+	KeyConfigServiceNotObject:      "services[%d] must be a mapping",
+	KeyConfigServiceName:           "services[%d] has no non-empty string field name",
+	KeyConfigServiceHost:           "service %s has no non-empty string field host",
+	KeyConfigServicePort:           "port of service %s must be an integer",
+	KeyConfigServicePortRange:      "port of service %s is out of 1-65535",
+	KeyConfigServiceProtocol:       "protocol of service %s must be udp / tcp / a2s / q3, got %s",
+	KeyConfigServiceConnectCmd:     "connect_cmd of service %s must be a string",
+	KeyConfigServicePayload:        "payload of service %s must be hex bytes (spaces allowed)",
+	KeyConfigServicePayloadMissing: "service %s uses udp, payload is required: UDP has no handshake and nobody answers an empty datagram",
+	KeyConfigServicePayloadUnused:  "service %s uses protocol %s which carries its own query, drop payload",
+	KeyConfigLinksNotList:          "links must be a list",
+	KeyConfigLinkNotObject:         "links[%d] must be a mapping",
+	KeyConfigLinkName:              "links[%d] has no non-empty string field name",
+	KeyConfigLinkURL:               "link %s has no non-empty string field url",
+	KeyConfigLinkURLInvalid:        "%s of link %s must be an absolute http(s):// URL: %s",
+	KeyConfigLinkProbeURL:          "probe_url of link %s must be a string",
+	KeyConfigLinkExpectStatus:      "expect_status of link %s must be an integer",
+	KeyConfigLinkExpectStatusRange: "expect_status of link %s is out of 100-599",
+	KeyConfigProbeNotMapping:       "probe must be a mapping",
+	KeyConfigProbeTimeout:          "probe.timeout must be a number of seconds",
+	KeyConfigProbeTimeoutRange:     "probe.timeout must be greater than 0 and at most 60 seconds, got %v",
+	KeyConfigProbeConcurrency:      "probe.concurrency must be an integer",
 
-	KeyProbeNoPing:        "no ping command on this system, switch probe.method to tcp",
 	KeyProbeDNS:           "cannot resolve %s",
 	KeyProbeMethod:        "unsupported probe method: %s",
 	KeyProbeProtocol:      "unsupported protocol: %s",
-	KeyDetailICMPNoReply:  "no ICMP reply",
-	KeyDetailDNSFailed:    "DNS lookup failed",
-	KeyDetailUnreachable:  "network unreachable (is the WireGuard tunnel up?)",
-	KeyDetailPingExit:     "ping exited with %d",
 	KeyDetailTCPTimeout:   "TCP %d timed out",
 	KeyDetailTCPFailed:    "cannot connect over TCP: %s",
 	KeyDetailTCPRefused:   "connection refused (%s)",
@@ -419,7 +347,7 @@ var en = map[Key]string{
 	KeyHTTPNoFlush:          "this connection cannot stream",
 	KeyHTTPBusy:             "server is busy, try again later",
 	KeyHTTPMethodNotAllowed: "method not allowed: %s",
-	KeyReloadOK:             "reloaded %d entries / %d services / %d sites",
+	KeyReloadOK:             "reloaded %d services / %d sites",
 
 	KeyCategoryFriend:  "Friends",
 	KeyCategoryService: "Services",

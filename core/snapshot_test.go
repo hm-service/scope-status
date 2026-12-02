@@ -6,23 +6,23 @@ import (
 	"github.com/hm-service/scope-status/i18n"
 )
 
-func peerStatuses(categories []string, online []bool) []PeerStatus {
-	statuses := make([]PeerStatus, 0, len(categories))
+func serviceStatuses(categories []string, online []bool) []ServiceStatus {
+	statuses := make([]ServiceStatus, 0, len(categories))
 	for index, category := range categories {
-		statuses = append(statuses, PeerStatus{
-			Peer:   Peer{Name: category, Category: category, Index: index},
-			Online: online[index],
+		statuses = append(statuses, ServiceStatus{
+			Service: Service{Name: category, Category: category},
+			Online:  online[index],
 		})
 	}
 	return statuses
 }
 
-func TestGroupPeersOrderAndCounts(t *testing.T) {
+func TestGroupServicesOrderAndCounts(t *testing.T) {
 	source := &Source{Categories: []Category{
 		{ID: "server", LabelKey: i18n.KeyCategoryServer, Order: 2},
 		{ID: "peer", LabelKey: i18n.KeyCategoryOther, Order: 1},
 	}}
-	groups := GroupPeers(source, peerStatuses(
+	groups := GroupServices(source, serviceStatuses(
 		[]string{"peer", "server", "peer", "peer"},
 		[]bool{true, false, false, true},
 	))
@@ -40,31 +40,14 @@ func TestGroupPeersOrderAndCounts(t *testing.T) {
 	}
 }
 
-func TestGroupPeersUndefinedCategory(t *testing.T) {
+func TestGroupServicesUndefinedCategory(t *testing.T) {
 	source := &Source{}
-	groups := GroupPeers(source, peerStatuses([]string{"nas"}, []bool{true}))
+	groups := GroupServices(source, serviceStatuses([]string{"nas"}, []bool{true}))
 	if len(groups) != 1 {
 		t.Fatalf("分组数 = %d", len(groups))
 	}
 	if groups[0].Category.Render(i18n.Zh) != "NAS / 存储" || groups[0].Category.Order != 50 {
 		t.Fatalf("没声明的分类应该落到内置名字：%+v", groups[0].Category)
-	}
-}
-
-func TestBestLatency(t *testing.T) {
-	one, two, three := 20.0, 5.5, 9.0
-	results := []ProbeResult{
-		{Status: StatusDown},
-		{Status: StatusUp, LatencyMs: &one},
-		{Status: StatusUp, LatencyMs: &two},
-		{Status: StatusUp, LatencyMs: &three},
-	}
-	best := BestLatency(results)
-	if best == nil || *best != two {
-		t.Fatalf("最低延迟 = %v，想要 %v", best, two)
-	}
-	if BestLatency([]ProbeResult{{Status: StatusDown}}) != nil {
-		t.Fatal("全不通时应该没有延迟")
 	}
 }
 

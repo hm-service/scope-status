@@ -14,7 +14,6 @@ import (
 
 type statsView struct {
 	Status         string             `json:"status"`
-	Peers          int                `json:"peers"`
 	Services       int                `json:"services"`
 	Links          int                `json:"links"`
 	Categories     []string           `json:"categories"`
@@ -32,7 +31,6 @@ type statsView struct {
 type reloadView struct {
 	OK          bool   `json:"ok"`
 	Message     string `json:"message"`
-	Peers       int    `json:"peers"`
 	Services    int    `json:"services"`
 	Links       int    `json:"links"`
 	ReloadCount int    `json:"reloadCount"`
@@ -64,9 +62,9 @@ func (s *Server) handleReload(w http.ResponseWriter, r *http.Request) {
 	}
 	lang := langOf(r)
 	httpx.JSON(w, http.StatusOK, reloadView{
-		OK:      true,
-		Message: i18n.T(lang, i18n.KeyReloadOK, len(source.Peers), len(source.Services), len(source.Links)),
-		Peers:   len(source.Peers), Services: len(source.Services), Links: len(source.Links),
+		OK:       true,
+		Message:  i18n.T(lang, i18n.KeyReloadOK, len(source.Services), len(source.Links)),
+		Services: len(source.Services), Links: len(source.Links),
 		ReloadCount: s.opts.App.Monitor.ReloadCount(),
 		SourcePath:  s.opts.App.Monitor.SourcePath(),
 		Snapshot:    SnapshotView(snapshot, lang, false),
@@ -90,7 +88,6 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, statsView{
 		Status:         "ok",
-		Peers:          len(source.Peers),
 		Services:       len(source.Services),
 		Links:          len(source.Links),
 		Categories:     categories,

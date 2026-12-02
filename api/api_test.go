@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -74,58 +75,52 @@ func listenTCP(t *testing.T) string {
 }
 
 func sourceWith(address string) string {
+	host, rawPort, err := net.SplitHostPort(address)
+	if err != nil {
+		panic(err)
+	}
+	port, err := strconv.Atoi(rawPort)
+	if err != nil {
+		panic(err)
+	}
 	return fmt.Sprintf(`
 title: 测试看板
 probe:
-  method: tcp
   timeout: 0.5
-peers:
-  - name: 小明
-    kind: friend
-    note: 备注
-    role: member
-    addresses: ["%s"]
+services:
+  - name: MC
+    host: %s
+    port: %d
+    protocol: tcp
     properties:
       密码: secret
       端口: 51820
-`, address)
+`, host, port)
 }
 
 type snapshotPayload struct {
 	Title    string  `json:"title"`
-	Method   string  `json:"method"`
 	Reused   bool    `json:"reused"`
 	Duration float64 `json:"durationMs"`
-	Summary  struct {
-		Total   int `json:"total"`
-		Online  int `json:"online"`
-		Offline int `json:"offline"`
-	} `json:"summary"`
-	Groups []struct {
+	Services []struct {
+		Name       string            `json:"name"`
+		Host       string            `json:"host"`
+		Port       int               `json:"port"`
+		Protocol   string            `json:"protocol"`
+		Online     bool              `json:"online"`
+		LatencyMs  *float64          `json:"latencyMs"`
+		Properties map[string]string `json:"properties"`
+	} `json:"services"`
+	ServicesGroups []struct {
 		ID     string `json:"id"`
 		Label  string `json:"label"`
 		Total  int    `json:"total"`
 		Online int    `json:"online"`
-	} `json:"groups"`
-	Peers []struct {
-		Name      string   `json:"name"`
-		Note      string   `json:"note"`
-		Kind      string   `json:"kind"`
-		Core      bool     `json:"core"`
-		Private   []string `json:"private"`
-		Public    []string `json:"public"`
-		WGPeers   []string `json:"wgPeers"`
-		Online    bool     `json:"online"`
-		LatencyMs *float64
-		Addresses []struct {
-			Address string  `json:"address"`
-			Status  string  `json:"status"`
-			Detail  *string `json:"detail"`
-		} `json:"addresses"`
-		Properties map[string]string `json:"properties"`
-	} `json:"peers"`
+	} `json:"servicesGroups"`
 	ServicesSummary struct {
-		Total int `json:"total"`
+		Total   int `json:"total"`
+		Online  int `json:"online"`
+		Offline int `json:"offline"`
 	} `json:"servicesSummary"`
 	LinksSummary struct {
 		Total int `json:"total"`
@@ -144,24 +139,21 @@ func TestStatusSnapshot(t *testing.T) {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 	payload := decode[snapshotPayload](t, response.body)
-	if payload.Title != "测试看板" || payload.Method != "tcp" || payload.Reused {
+	if payload.Title != "测试看板" || payload.Reused {
 		t.Fatalf("快照元信息不对：%+v", payload)
 	}
-	if payload.Summary.Total != 1 || payload.Summary.Online != 1 || payload.Summary.Offline != 0 {
-		t.Fatalf("概览不对：%+v", payload.Summary)
+	if payload.ServicesSummary.Total != 1 || payload.ServicesSummary.Online != 1 || payload.ServicesSummary.Offline != 0 {
+		t.Fatalf("概览不对：%+v", payload.ServicesSummary)
 	}
-	if len(payload.Groups) != 1 || payload.Groups[0].Label != "朋友" || payload.Groups[0].Online != 1 {
-		t.Fatalf("分组不对：%+v", payload.Groups)
+	if len(payload.ServicesGroups) != 1 || payload.ServicesGroups[0].Label != "服务" || payload.ServicesGroups[0].Online != 1 {
+		t.Fatalf("分组不对：%+v", payload.ServicesGroups)
 	}
-	peer := payload.Peers[0]
-	if !peer.Online || peer.Note != "备注" || peer.Addresses[0].Status != "up" {
-		t.Fatalf("条目不对：%+v", peer)
+	service := payload.Services[0]
+	if !service.Online || service.LatencyMs == nil || service.Protocol != "tcp" {
+		t.Fatalf("服务不对：%+v", service)
 	}
-	if peer.Kind != "friend" || peer.Core || peer.Private != nil || peer.WGPeers != nil {
-		t.Fatalf("拓扑字段不对：kind=%q core=%v private=%v wg=%v", peer.Kind, peer.Core, peer.Private, peer.WGPeers)
-	}
-	if peer.Properties["密码"] != "secret" || peer.Properties["端口"] != "51820" {
-		t.Fatalf("属性不对：%+v", peer.Properties)
+	if service.Properties["密码"] != "secret" || service.Properties["端口"] != "51820" {
+		t.Fatalf("属性不对：%+v", service.Properties)
 	}
 
 	forced := decode[snapshotPayload](t, call(t, env, http.MethodGet, "/api/status?force=1", "").body)
@@ -183,8 +175,8 @@ func TestReload(t *testing.T) {
 	address := listenTCP(t)
 	env := testenv.New(t, sourceWith(address))
 
-	extra := strings.Replace(sourceWith(address), "peers:\n",
-		"peers:\n  - name: 小红\n    kind: friend\n    addresses: [\"127.0.0.1:1\"]\n", 1)
+	extra := strings.Replace(sourceWith(address), "services:\n",
+		"services:\n  - name: 小红\n    host: 127.0.0.1\n    port: 1\n    protocol: tcp\n", 1)
 	if err := os.WriteFile(env.SourceFile, []byte(extra), 0o600); err != nil {
 		t.Fatalf("写配置失败：%v", err)
 	}
@@ -195,34 +187,34 @@ func TestReload(t *testing.T) {
 	payload := decode[struct {
 		OK          bool   `json:"ok"`
 		Message     string `json:"message"`
-		Peers       int    `json:"peers"`
+		Services    int    `json:"services"`
 		ReloadCount int    `json:"reloadCount"`
 		Snapshot    struct {
 			Title string `json:"title"`
 		} `json:"snapshot"`
 	}](t, response.body)
-	if !payload.OK || payload.Peers != 2 || payload.ReloadCount != 1 {
+	if !payload.OK || payload.Services != 2 || payload.ReloadCount != 1 {
 		t.Fatalf("重载结果不对：%+v", payload)
 	}
-	if !strings.Contains(payload.Message, "已重新加载 2 个条目") {
+	if !strings.Contains(payload.Message, "已重新加载 2 个服务") {
 		t.Fatalf("重载提示 = %q", payload.Message)
 	}
 	if payload.Snapshot.Title != "测试看板" {
 		t.Fatalf("重载后没探一次：%+v", payload.Snapshot)
 	}
 
-	if err := os.WriteFile(env.SourceFile, []byte("peers: 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(env.SourceFile, []byte("services: 1\n"), 0o600); err != nil {
 		t.Fatalf("写配置失败：%v", err)
 	}
 	broken := call(t, env, http.MethodPost, "/api/reload", "")
 	if broken.status != http.StatusInternalServerError {
 		t.Fatalf("写坏配置应该 500，拿到 %d", broken.status)
 	}
-	if !strings.Contains(string(broken.body), "peers 必须是数组") {
+	if !strings.Contains(string(broken.body), "services 必须是数组") {
 		t.Fatalf("应该把 YAML 的错误原文回给页面：%s", broken.body)
 	}
-	if got := len(env.App.Monitor.Source().Peers); got != 2 {
-		t.Fatalf("写坏了要保留旧配置，现在有 %d 个条目", got)
+	if got := len(env.App.Monitor.Source().Services); got != 2 {
+		t.Fatalf("写坏了要保留旧配置，现在有 %d 个服务", got)
 	}
 }
 
@@ -360,59 +352,6 @@ func TestUploadLimits(t *testing.T) {
 	}
 }
 
-// cloud_servers 会并进 peers 列表；JSON 里给全 kind / core / private / public / wgPeers。
-func TestCloudServersInPayload(t *testing.T) {
-	env := testenv.New(t, `
-title: 测试看板
-probe:
-  method: tcp
-  timeout: 0.5
-peers:
-  - name: 小明
-    kind: friend
-    addresses: ["127.0.0.1:1"]
-cloud_servers:
-  - name: 云服务器-0
-    core: true
-    private: ["10.8.0.1"]
-    public: ["203.0.113.10"]
-  - name: 云服务器-1
-    private: ["10.8.1.1"]
-`)
-	payload := decode[snapshotPayload](t, call(t, env, http.MethodGet, "/api/status", "").body)
-	if len(payload.Peers) != 3 {
-		t.Fatalf("peers = %d（云服务器应该并进来）", len(payload.Peers))
-	}
-	byName := map[string]int{}
-	for index, peer := range payload.Peers {
-		byName[peer.Name] = index
-	}
-	if index, ok := byName["云服务器-0"]; !ok {
-		t.Fatalf("没有云服务器-0：%+v", byName)
-	} else {
-		cloud := payload.Peers[index]
-		if cloud.Kind != "cloud" || !cloud.Core {
-			t.Fatalf("kind/core = %q/%v", cloud.Kind, cloud.Core)
-		}
-		if len(cloud.Private) != 1 || cloud.Private[0] != "10.8.0.1" || len(cloud.Public) != 1 || cloud.Public[0] != "203.0.113.10" {
-			t.Fatalf("private/public = %v/%v", cloud.Private, cloud.Public)
-		}
-		if len(cloud.Addresses) != 2 {
-			t.Fatalf("探测地址 = %+v", cloud.Addresses)
-		}
-		// WG 链路按 core 推：主干列出其余每一台
-		if len(cloud.WGPeers) != 1 || cloud.WGPeers[0] != "云服务器-1" {
-			t.Fatalf("主干的 wgPeers = %v", cloud.WGPeers)
-		}
-	}
-	if index := byName["云服务器-1"]; len(payload.Peers[index].WGPeers) != 1 || payload.Peers[index].WGPeers[0] != "云服务器-0" {
-		t.Fatalf("非主干的 wgPeers = %v", payload.Peers[index].WGPeers)
-	}
-	if index := byName["小明"]; payload.Peers[index].WGPeers != nil || payload.Peers[index].Core {
-		t.Fatalf("普通条目不该有 core/wgPeers：%+v", payload.Peers[index])
-	}
-}
-
 func TestErrorTextFollowsLanguage(t *testing.T) {
 	env := testenv.New(t, testenv.DefaultSource)
 	english := call(t, env, http.MethodGet, "/api/messages/not-an-id", "", [2]string{"Accept-Language", "en-US,en;q=0.9"})
@@ -453,7 +392,7 @@ func TestEventsStream(t *testing.T) {
 	if second.name != "snapshot" && second.name != "hello" {
 		t.Fatalf("第二帧应该是快照或 hello，拿到 %q", second.name)
 	}
-	if second.name == "snapshot" && !strings.Contains(second.data, `"summary"`) {
+	if second.name == "snapshot" && !strings.Contains(second.data, `"servicesSummary"`) {
 		t.Fatalf("快照帧内容不对：%s", second.data)
 	}
 
@@ -569,7 +508,8 @@ func TestHealthAndProbes(t *testing.T) {
 	env := testenv.New(t, testenv.DefaultSource)
 	health := decode[struct {
 		Status         string `json:"status"`
-		Peers          int    `json:"peers"`
+		Services       int    `json:"services"`
+		Links          int    `json:"links"`
 		Categories     []string
 		StreamInterval float64 `json:"streamInterval"`
 		Messages       struct {
@@ -578,13 +518,13 @@ func TestHealthAndProbes(t *testing.T) {
 		MessagesDir    string `json:"messagesDir"`
 		MaxUploadBytes int64  `json:"maxUploadBytes"`
 	}](t, call(t, env, http.MethodGet, "/api/stats", "").body)
-	if health.Status != "ok" || health.Peers != 1 || health.MaxUploadBytes != 1024*1024 {
+	if health.Status != "ok" || health.Services != 0 || health.Links != 1 || health.MaxUploadBytes != 1024*1024 {
 		t.Fatalf("健康信息不对：%+v", health)
 	}
 	if !strings.HasSuffix(health.MessagesDir, filepath.Join("data", "messages")) {
 		t.Fatalf("消息目录 = %q", health.MessagesDir)
 	}
-	if health.Categories[0] != "friend" {
+	if len(health.Categories) != 0 {
 		t.Fatalf("分类 = %v", health.Categories)
 	}
 	if response := call(t, env, http.MethodGet, "/livez", ""); response.status != http.StatusOK {

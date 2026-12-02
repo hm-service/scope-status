@@ -26,18 +26,11 @@ const (
 	ProtocolA2S = "a2s"
 	ProtocolQ3  = "q3"
 
-	MethodICMP = "icmp"
 	MethodTCP  = "tcp"
 	MethodHTTP = "http"
 
 	StatusUp   = "up"
 	StatusDown = "down"
-
-	// 条目类型：peers 只能写 friend / server；cloud 是 cloud_servers 块专用的值，
-	// 解析时会并进 peers 列表，前端按它认「中继基建」里的机器。
-	KindFriend = "friend"
-	KindServer = "server"
-	KindCloud  = "cloud"
 )
 
 // Property 是端点属性的一项，保留配置文件里的书写顺序。
@@ -122,36 +115,16 @@ var builtinLabels = map[string]i18n.Key{
 }
 
 type ProbeConfig struct {
-	Method      string
 	Timeout     time.Duration
-	Port        int
 	Concurrency int
-	Count       int
 }
 
 func DefaultProbeConfig() ProbeConfig {
-	return ProbeConfig{Method: MethodICMP, Timeout: 2 * time.Second, Port: 80, Concurrency: 16, Count: 1}
+	return ProbeConfig{Timeout: 2 * time.Second, Concurrency: 16}
 }
 
 // maxProbeTimeoutSeconds 是 probe.timeout 的上界：一轮探测最多等这么久，再大就等于没有超时。
 const maxProbeTimeoutSeconds = 60
-
-// Peer 是「会被探测的一个条目」：peers 块和 cloud_servers 块解析完都长这样。
-// Kind 区分 friend / server / cloud；Category 直接等于 Kind（分组走内置名字与顺序）。
-type Peer struct {
-	Name       string
-	Note       *string
-	Kind       string
-	Category   string
-	Addresses  []string
-	Properties Properties
-	Index      int
-
-	// 只有 kind = cloud 才有：core 是 WG 主干，private / public 分开记，便于展示与探测。
-	Core    bool
-	Private []string
-	Public  []string
-}
 
 type Service struct {
 	Name       string
@@ -191,7 +164,6 @@ type Source struct {
 	TitleKey   i18n.Key
 	Probe      ProbeConfig
 	Categories []Category
-	Peers      []Peer
 	Services   []Service
 	Links      []Link
 }
@@ -215,7 +187,7 @@ func (s *Source) Category(id string) Category {
 	return builtinCategory(id)
 }
 
-// ParseSource 解析配置文件的内容；顶层数组等价于 peers 列表。
+// ParseSource 解析配置文件的内容：顶层必须是 mapping。
 func ParseSource(name string, data []byte) (*Source, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
@@ -230,12 +202,6 @@ func ParseSource(name string, data []byte) (*Source, error) {
 	}
 	if root.Kind == 0 || (root.Kind == yaml.ScalarNode && root.Tag == "!!null") {
 		return nil, ConfigError(i18n.KeyConfigEmpty, name)
-	}
-	if root.Kind == yaml.SequenceNode {
-		root = &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
-			{Kind: yaml.ScalarNode, Tag: "!!str", Value: "peers"},
-			root,
-		}}
 	}
 	if root.Kind != yaml.MappingNode {
 		return nil, ConfigError(i18n.KeyConfigNotMapping, name)
@@ -266,23 +232,6 @@ func ParseSource(name string, data []byte) (*Source, error) {
 		source.Probe = probe
 	}
 
-	if node := pairs.get("peers"); !isNull(node) {
-		peers, err := parsePeers(node)
-		if err != nil {
-			return nil, err
-		}
-		source.Peers = peers
-	}
-
-	// 云服务器并进 peers 列表（kind = cloud）：探测、分组、摘要都走同一条路。
-	if node := pairs.get("cloud_servers"); !isNull(node) {
-		clouds, err := parseCloudServers(node, len(source.Peers))
-		if err != nil {
-			return nil, err
-		}
-		source.Peers = append(source.Peers, clouds...)
-	}
-
 	if node := pairs.get("services"); !isNull(node) {
 		services, err := parseServices(node)
 		if err != nil {
@@ -299,15 +248,15 @@ func ParseSource(name string, data []byte) (*Source, error) {
 		source.Links = links
 	}
 
-	source.Categories = usedCategories(source.Peers, source.Services)
+	source.Categories = usedCategories(source.Services)
 	return source, nil
 }
 
 // usedCategories 收集用到的分类，配内置名字与顺序（内置表里没有的原样当组名）。
-func usedCategories(peers []Peer, services []Service) []Category {
-	seen := make(map[string]bool, len(peers)+len(services))
-	categories := make([]Category, 0, len(peers)+len(services))
-	for _, id := range append(peerCategories(peers), serviceCategories(services)...) {
+func usedCategories(services []Service) []Category {
+	seen := make(map[string]bool, len(services))
+	categories := make([]Category, 0, len(services))
+	for _, id := range serviceCategories(services) {
 		if id == "" || seen[id] {
 			continue
 		}
@@ -316,14 +265,6 @@ func usedCategories(peers []Peer, services []Service) []Category {
 	}
 	sortCategories(categories)
 	return categories
-}
-
-func peerCategories(peers []Peer) []string {
-	ids := make([]string, 0, len(peers))
-	for _, peer := range peers {
-		ids = append(ids, peer.Category)
-	}
-	return ids
 }
 
 func serviceCategories(services []Service) []string {
@@ -355,39 +296,16 @@ func parseProbe(node *yaml.Node) (ProbeConfig, error) {
 	if err != nil {
 		return probe, err
 	}
-	if field := pairs.get("method"); field != nil {
-		method, err := wantString(field, i18n.KeyConfigProbeMethod, "")
-		if err != nil {
-			return probe, err
-		}
-		method = strings.ToLower(strings.TrimSpace(method))
-		switch method {
-		case MethodICMP, MethodTCP, MethodHTTP:
-			probe.Method = method
-		default:
-			return probe, ConfigError(i18n.KeyConfigProbeMethod, method)
-		}
-	}
 	if field := pairs.get("timeout"); field != nil {
 		timeout, err := wantNumber(field, i18n.KeyConfigProbeTimeout)
 		if err != nil {
 			return probe, err
 		}
-		// 0 在 net.DialTimeout / http.Client.Timeout 里等于「不设超时」：一个挂住的地址能把整轮探测拖死
+		// 0 在 net.DialTimeout / http.Client.Timeout 里等于「不设超时」：一个挂住的服务能把整轮探测拖死
 		if timeout <= 0 || timeout > maxProbeTimeoutSeconds {
 			return probe, ConfigError(i18n.KeyConfigProbeTimeoutRange, timeout)
 		}
 		probe.Timeout = time.Duration(timeout * float64(time.Second))
-	}
-	if field := pairs.get("port"); field != nil {
-		port, err := wantInt(field, i18n.KeyConfigProbePort)
-		if err != nil {
-			return probe, err
-		}
-		if port < 1 || port > 65535 {
-			return probe, ConfigError(i18n.KeyConfigProbePortRange, port)
-		}
-		probe.Port = port
 	}
 	if field := pairs.get("concurrency"); field != nil {
 		value, err := wantInt(field, i18n.KeyConfigProbeConcurrency)
@@ -396,217 +314,7 @@ func parseProbe(node *yaml.Node) (ProbeConfig, error) {
 		}
 		probe.Concurrency = max(1, value)
 	}
-	if field := pairs.get("count"); field != nil {
-		value, err := wantInt(field, i18n.KeyConfigProbeCount)
-		if err != nil {
-			return probe, err
-		}
-		probe.Count = max(1, value)
-	}
 	return probe, nil
-}
-
-func parsePeers(node *yaml.Node) ([]Peer, error) {
-	if node.Kind != yaml.SequenceNode {
-		return nil, ConfigError(i18n.KeyConfigPeersNotList)
-	}
-	peers := make([]Peer, 0, len(node.Content))
-	for index, item := range node.Content {
-		if item.Kind != yaml.MappingNode {
-			return nil, ConfigError(i18n.KeyConfigPeerNotObject, index)
-		}
-		pairs, err := mapPairs(item, "peers")
-		if err != nil {
-			return nil, err
-		}
-		nameNode := pairs.get("name")
-		if nameNode == nil {
-			return nil, ConfigError(i18n.KeyConfigPeerName, index)
-		}
-		name, err := wantString(nameNode, i18n.KeyConfigPeerName, index)
-		if err != nil {
-			return nil, err
-		}
-		name = strings.TrimSpace(name)
-		if name == "" {
-			return nil, ConfigError(i18n.KeyConfigPeerName, index)
-		}
-
-		addressNode := pairs.get("addresses")
-		if addressNode == nil {
-			return nil, ConfigError(i18n.KeyConfigAddressesMissing, name)
-		}
-		if addressNode.Kind != yaml.SequenceNode || len(addressNode.Content) == 0 {
-			return nil, ConfigError(i18n.KeyConfigAddressesNotList, name)
-		}
-		addresses := make([]string, 0, len(addressNode.Content))
-		for _, entry := range addressNode.Content {
-			address, err := wantString(entry, i18n.KeyConfigAddressesNotList, name)
-			if err != nil {
-				return nil, err
-			}
-			address = strings.TrimSpace(address)
-			if address == "" {
-				continue
-			}
-			if !validHost(hostOf(address)) {
-				return nil, ConfigError(i18n.KeyConfigAddressInvalid, name, "地址", address)
-			}
-			if !contains(addresses, address) {
-				addresses = append(addresses, address)
-			}
-		}
-		if len(addresses) == 0 {
-			return nil, ConfigError(i18n.KeyConfigAddressesEmpty, name)
-		}
-
-		kindNode := pairs.get("kind")
-		if kindNode == nil {
-			return nil, ConfigError(i18n.KeyConfigPeerKind, name)
-		}
-		kind, err := parsePeerKind(kindNode, name)
-		if err != nil {
-			return nil, err
-		}
-		peer := Peer{Name: name, Addresses: addresses, Kind: kind, Category: kind, Index: index}
-		if noteNode := pairs.get("note"); noteNode != nil {
-			note, err := wantString(noteNode, i18n.KeyConfigPeerNote, name)
-			if err != nil {
-				return nil, err
-			}
-			if trimmed := strings.TrimSpace(note); trimmed != "" {
-				peer.Note = &trimmed
-			}
-		}
-		properties, err := parseProperties(pairs.get("properties"), name)
-		if err != nil {
-			return nil, err
-		}
-		peer.Properties = properties
-		peers = append(peers, peer)
-	}
-	return peers, nil
-}
-
-// parsePeerKind 只认 friend / server；没写或写错都直接报错，不猜。
-func parsePeerKind(node *yaml.Node, name string) (string, error) {
-	raw, err := wantString(node, i18n.KeyConfigPeerKind, name)
-	if err != nil {
-		return "", err
-	}
-	switch kind := slug(raw); kind {
-	case KindFriend, KindServer:
-		return kind, nil
-	default:
-		return "", ConfigError(i18n.KeyConfigPeerKind, name)
-	}
-}
-
-// parseCloudServers 解析 cloud_servers：中继服务器。
-// private / public 都是数组（至少一边非空），core 全文件最多一个。
-func parseCloudServers(node *yaml.Node, offset int) ([]Peer, error) {
-	if node.Kind != yaml.SequenceNode {
-		return nil, ConfigError(i18n.KeyConfigCloudServersNotList)
-	}
-	servers := make([]Peer, 0, len(node.Content))
-	coreName := ""
-	for index, item := range node.Content {
-		if item.Kind != yaml.MappingNode {
-			return nil, ConfigError(i18n.KeyConfigCloudServerNotObject, index)
-		}
-		pairs, err := mapPairs(item, "cloud_servers")
-		if err != nil {
-			return nil, err
-		}
-		nameNode := pairs.get("name")
-		if nameNode == nil {
-			return nil, ConfigError(i18n.KeyConfigCloudServerName, index)
-		}
-		name, err := wantString(nameNode, i18n.KeyConfigCloudServerName, index)
-		if err != nil {
-			return nil, err
-		}
-		name = strings.TrimSpace(name)
-		if name == "" {
-			return nil, ConfigError(i18n.KeyConfigCloudServerName, index)
-		}
-
-		private, err := parseAddressList(pairs.get("private"), name, "private")
-		if err != nil {
-			return nil, err
-		}
-		public, err := parseAddressList(pairs.get("public"), name, "public")
-		if err != nil {
-			return nil, err
-		}
-		if len(private) == 0 && len(public) == 0 {
-			return nil, ConfigError(i18n.KeyConfigCloudServerAddress, name)
-		}
-
-		server := Peer{
-			Name: name, Kind: KindCloud, Category: KindCloud, Index: offset + index,
-			Addresses: append(append([]string{}, private...), public...),
-			Private:   private,
-			Public:    public,
-		}
-		if coreNode := pairs.get("core"); coreNode != nil {
-			core, err := wantBool(coreNode, i18n.KeyConfigCloudServerCore, name)
-			if err != nil {
-				return nil, err
-			}
-			if core {
-				if coreName != "" {
-					return nil, ConfigError(i18n.KeyConfigCloudServerCoreMultiple, coreName, name)
-				}
-				coreName = name
-			}
-			server.Core = core
-		}
-		if noteNode := pairs.get("note"); noteNode != nil {
-			note, err := wantString(noteNode, i18n.KeyConfigPeerNote, name)
-			if err != nil {
-				return nil, err
-			}
-			if trimmed := strings.TrimSpace(note); trimmed != "" {
-				server.Note = &trimmed
-			}
-		}
-		properties, err := parseProperties(pairs.get("properties"), name)
-		if err != nil {
-			return nil, err
-		}
-		server.Properties = properties
-		servers = append(servers, server)
-	}
-	return servers, nil
-}
-
-// parseAddressList 解析 private / public：不写没关系，写了就必须是合法的非空字符串数组。
-func parseAddressList(node *yaml.Node, name, field string) ([]string, error) {
-	if isNull(node) {
-		return nil, nil
-	}
-	if node.Kind != yaml.SequenceNode {
-		return nil, ConfigError(i18n.KeyConfigAddressesNotList, name)
-	}
-	addresses := make([]string, 0, len(node.Content))
-	for _, entry := range node.Content {
-		address, err := wantString(entry, i18n.KeyConfigAddressesNotList, name)
-		if err != nil {
-			return nil, err
-		}
-		address = strings.TrimSpace(address)
-		if address == "" {
-			return nil, ConfigError(i18n.KeyConfigCloudServerAddress, name)
-		}
-		if !validHost(hostOf(address)) {
-			return nil, ConfigError(i18n.KeyConfigAddressInvalid, name, field, address)
-		}
-		if !contains(addresses, address) {
-			addresses = append(addresses, address)
-		}
-	}
-	return addresses, nil
 }
 
 func parseServices(node *yaml.Node) ([]Service, error) {

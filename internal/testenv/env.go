@@ -21,21 +21,13 @@ import (
 	"github.com/hm-service/scope-status/core"
 )
 
-// DefaultSource 是一份够用的最小配置：一条内网条目（探一个关着的端口）、一个网站。
+// DefaultSource 是一份够用的最小配置：一条网站。
 const DefaultSource = `
 title: 测试看板
 probe:
-  method: tcp
   timeout: 0.5
-peers:
-  - name: 小明
-    kind: friend
-    addresses: ["127.0.0.1:1"]
-    properties:
-      密码: secret
 links:
   - name: 示例
-    kind: friend
     url: https://example.invalid/
 `
 

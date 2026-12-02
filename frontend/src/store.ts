@@ -5,7 +5,7 @@ import * as api from './api'
 import { ApiError, errorMessage } from './api'
 import { lang, setLang, t, type I18nKey, type Lang } from './i18n'
 import { closeStream, connectStream, streamConnected, type StreamState } from './sse'
-import type { Attachment, PeerGroup, Link, Message, MessageInput, MessagesFrame, Service, Snapshot, Summary } from './types'
+import type { Attachment, Link, Message, MessageInput, MessagesFrame, Service, Snapshot, Summary } from './types'
 import { formatDuration } from './utils/format'
 import { formatTime, shortStamp, tickNow } from './utils/time'
 
@@ -16,7 +16,7 @@ const STREAM_SILENCE_MIN_FRAMES = 3
 // 读到哪儿的记号：所有消息里最近一次活动的 Unix 毫秒
 const MESSAGES_READ_KEY = 'scope-status-messages-read'
 
-export type TabId = 'network' | 'services' | 'links' | 'messages'
+export type TabId = 'services' | 'links' | 'messages'
 export type Theme = 'light' | 'dark'
 type NoticeTone = 'ok' | 'bad'
 
@@ -26,7 +26,6 @@ export interface TabDef {
 }
 
 export const TABS: TabDef[] = [
-  { id: 'network', labelKey: 'tabs.network' },
   { id: 'services', labelKey: 'tabs.services' },
   { id: 'links', labelKey: 'tabs.links' },
   { id: 'messages', labelKey: 'tabs.messages' },
@@ -47,7 +46,7 @@ interface ComposeState {
 export const state = reactive({
   lang,
   theme: 'light' as Theme,
-  tab: 'network' as TabId,
+  tab: 'services' as TabId,
   menuOpen: false,
   snapshot: null as Snapshot | null,
   messages: [] as Message[],
@@ -84,9 +83,8 @@ export const title = computed(() => state.snapshot?.title || t('app.title'))
 export const activeSummary = computed<Summary>(() => {
   const payload = state.snapshot
   if (!payload) return ZERO_SUMMARY
-  if (state.tab === 'services') return payload.servicesSummary || ZERO_SUMMARY
   if (state.tab === 'links') return payload.linksSummary || ZERO_SUMMARY
-  return payload.summary || ZERO_SUMMARY
+  return payload.servicesSummary || ZERO_SUMMARY
 })
 
 export const durationText = computed(() => formatDuration(state.snapshot?.durationMs))
@@ -106,20 +104,13 @@ export const subtitle = computed(() => {
   }
   const payload = state.snapshot
   if (!payload) return t('topbar.connecting')
-  if (state.tab === 'services') {
-    const count = (payload.services || []).length
-    const groups = (payload.servicesGroups || []).length
-    return count ? t('topbar.subtitle.services', { count, groups }) : t('topbar.subtitle.servicesEmpty')
-  }
   if (state.tab === 'links') {
     const count = (payload.links || []).length
     return count ? t('topbar.subtitle.links', { count }) : t('topbar.subtitle.linksEmpty')
   }
-  const groups = resolveGroups(payload)
-  const shown = payload.summary?.total ?? groups.reduce((sum, group) => sum + group.peers.length, 0)
-  return groups.length
-    ? t('topbar.subtitle.network', { count: shown, groups: groups.length, method: (payload.method || 'icmp').toUpperCase() })
-    : t('topbar.subtitle.networkEmpty')
+  const count = (payload.services || []).length
+  const groups = (payload.servicesGroups || []).length
+  return count ? t('topbar.subtitle.services', { count, groups }) : t('topbar.subtitle.servicesEmpty')
 })
 
 const STREAM_TEXT: Record<StreamState, I18nKey> = {
@@ -158,16 +149,6 @@ export const linksTabCount = computed(() => (links.value.length ? `${onlineCount
 export const linksGroupCount = computed(() =>
   links.value.length ? t('group.online', { online: onlineCount(links.value), total: links.value.length }) : '',
 )
-
-/** 分组只由后端算：服务端每帧都给 groups，前端不再维护第二套分组规则。 */
-export function resolveGroups(payload: Snapshot | null): PeerGroup[] {
-  if (!payload?.groups) return []
-  return payload.groups.filter((group) => group.peers && group.peers.length)
-}
-
-export const groups = computed(() => resolveGroups(state.snapshot))
-
-export const peerRowsShown = computed(() => groups.value.reduce((sum, group) => sum + group.peers.length, 0))
 
 /** 还没收到过任何快照——和「配置里确实没有条目」是两回事，空状态文案要分开说。 */
 export const snapshotMissing = computed(() => state.snapshot === null)
@@ -214,9 +195,9 @@ export function toggleLang(): void {
 }
 
 export function switchTab(tabId: string): void {
-  state.tab = TABS.some((tab) => tab.id === tabId) ? (tabId as TabId) : 'network'
+  state.tab = TABS.some((tab) => tab.id === tabId) ? (tabId as TabId) : 'services'
   if (location.hash.slice(1) !== state.tab) {
-    history.replaceState(null, '', state.tab === 'network' ? location.pathname : `#${state.tab}`)
+    history.replaceState(null, '', state.tab === 'services' ? location.pathname : `#${state.tab}`)
   }
   // 切到消息就算读过了；切走就算一次未读
   void refreshUnread()
@@ -489,7 +470,7 @@ export function initApp(): void {
 
   setLang(state.lang)
   applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
-  switchTab(location.hash.slice(1) || 'network')
+  switchTab(location.hash.slice(1) || 'services')
   connect()
   watchEffect(() => {
     document.title = title.value

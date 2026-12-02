@@ -16,13 +16,6 @@ func NewSummary(total, online int) Summary {
 	return Summary{Total: total, Online: online, Offline: total - online}
 }
 
-type PeerStatus struct {
-	Peer      Peer
-	Online    bool
-	LatencyMs *float64
-	Addresses []ProbeResult
-}
-
 type ServiceStatus struct {
 	Service   Service
 	Online    bool
@@ -57,9 +50,6 @@ type Snapshot struct {
 	Reloadable      bool
 	ReloadCount     int
 	StreamInterval  float64
-	Summary         Summary
-	Groups          []Group
-	Peers           []PeerStatus
 	Services        []ServiceStatus
 	ServicesGroups  []Group
 	ServicesSummary Summary
@@ -75,31 +65,6 @@ func (s *Snapshot) TitleText(lang i18n.Lang) string {
 		return i18n.T(lang, s.TitleKey)
 	}
 	return i18n.T(lang, i18n.KeyAppTitle)
-}
-
-// BestLatency 取所有通了的地址里最小的延迟。
-func BestLatency(results []ProbeResult) *float64 {
-	var best *float64
-	for _, result := range results {
-		if !result.Online() || result.LatencyMs == nil {
-			continue
-		}
-		if best == nil || *result.LatencyMs < *best {
-			value := *result.LatencyMs
-			best = &value
-		}
-	}
-	return best
-}
-
-func GroupPeers(source *Source, peers []PeerStatus) []Group {
-	ids := make([]string, len(peers))
-	online := make([]bool, len(peers))
-	for index, peer := range peers {
-		ids[index] = peer.Peer.Category
-		online[index] = peer.Online
-	}
-	return groupBy(source, ids, online)
 }
 
 func GroupServices(source *Source, services []ServiceStatus) []Group {

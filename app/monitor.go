@@ -325,23 +325,11 @@ func (m *Monitor) Unsubscribe(sub *subscriber) {
 	m.subMu.Unlock()
 }
 
-type addressJob struct {
-	peer    int
-	address string
-}
-
-// collect 把所有条目一起丢进有界的并发池：总耗时约等于最慢的那一个探测。
+// collect 把服务与网站一起丢进有界的并发池：总耗时约等于最慢的那一个探测。
 func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 	started := time.Now()
 	probe := source.Probe
 
-	jobs := make([]addressJob, 0, len(source.Peers))
-	for index, peer := range source.Peers {
-		for _, address := range peer.Addresses {
-			jobs = append(jobs, addressJob{peer: index, address: address})
-		}
-	}
-	addressResults := make([]core.ProbeResult, len(jobs))
 	serviceResults := make([]core.ProbeResult, len(source.Services))
 	linkResults := make([]core.ProbeResult, len(source.Links))
 
@@ -366,16 +354,6 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 		}()
 	}
 
-	for index, job := range jobs {
-		run(func() error {
-			result, err := core.ProbeAddress(job.address, probe)
-			if err != nil {
-				return err
-			}
-			addressResults[index] = result
-			return nil
-		})
-	}
 	for index, service := range source.Services {
 		run(func() error {
 			result, err := core.ProbeService(service, probe.Timeout)
@@ -399,31 +377,6 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 	wait.Wait()
 	if collectErr != nil {
 		return nil, collectErr
-	}
-
-	byPeer := make([][]core.ProbeResult, len(source.Peers))
-	for index, job := range jobs {
-		byPeer[job.peer] = append(byPeer[job.peer], addressResults[index])
-	}
-
-	peers := make([]core.PeerStatus, len(source.Peers))
-	peersOnline := 0
-	for index, peer := range source.Peers {
-		status := core.PeerStatus{
-			Peer:      peer,
-			Addresses: byPeer[index],
-			LatencyMs: core.BestLatency(byPeer[index]),
-		}
-		for _, result := range status.Addresses {
-			if result.Online() {
-				status.Online = true
-				break
-			}
-		}
-		if status.Online {
-			peersOnline++
-		}
-		peers[index] = status
 	}
 
 	services := make([]core.ServiceStatus, len(source.Services))
@@ -464,15 +417,11 @@ func (m *Monitor) collect(source *core.Source) (*core.Snapshot, error) {
 	return &core.Snapshot{
 		Title:           source.Title,
 		TitleKey:        source.TitleKey,
-		Method:          probe.Method,
 		GeneratedAt:     time.Now(),
 		DurationMs:      float64(time.Since(started).Microseconds()) / 1000,
 		Reloadable:      m.sourcePath != "",
 		ReloadCount:     m.ReloadCount(),
 		StreamInterval:  m.streamInterval.Seconds(),
-		Summary:         core.NewSummary(len(peers), peersOnline),
-		Groups:          core.GroupPeers(source, peers),
-		Peers:           peers,
 		Services:        services,
 		ServicesGroups:  core.GroupServices(source, services),
 		ServicesSummary: core.NewSummary(len(services), servicesOnline),

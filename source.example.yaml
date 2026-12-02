@@ -4,36 +4,8 @@
 title: Scope Status
 
 probe:
-  method: icmp             # icmp（走系统 ping）| tcp | http
-  timeout: 2               # 秒
-  port: 80                 # 地址没写端口时用这个
+  timeout: 2               # 秒，单个服务的探测超时
   concurrency: 16          # 并发探测数
-  count: 1                 # icmp 的 -c
-
-# 中继服务器：拓扑图「中继基建」里的那几台（类型固定是 cloud）。
-# private = 隧道内地址，public = 公网入口，都是数组、可以写多个，探测时全都探。
-# core: true = WG 主干（整个文件只能有一个）；基建里的 WG 链路按它推：主干 ↔ 其余每一台。
-cloud_servers:
-  - name: 云服务器-0
-    core: true
-    private: [10.0.0.1]
-    public: [203.0.113.10]        # TEST-NET 示例地址
-  - name: 云服务器-1
-    private: [10.0.1.1]
-    public: [203.0.113.11]
-
-# 内网条目：kind 决定图标与分组（friend = 朋友，server = 服务器）；
-# addresses 里任意一个通，整行就算在线
-peers:
-  - name: 小明
-    kind: friend
-    note: 家里那台
-    addresses: ["10.0.0.2", "10.0.1.2"]
-    properties:
-      备注: 改成自己的值
-  - name: 游戏服务器
-    kind: server
-    addresses: ["10.0.0.9"]
 
 # 服务：protocol = tcp | a2s | q3 | udp；category 只影响分组（不写就进内置「服务」组）
 # a2s = Source 引擎（CS / L4D2 等）的 A2S_INFO；q3 = Quake3 家族（Warfork / Warsow 等）的 getinfo
