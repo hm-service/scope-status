@@ -16,17 +16,17 @@ func TestMessageListSince(t *testing.T) {
 	store := env.App.Messages.Store()
 	base := time.Date(2026, 10, 14, 12, 0, 0, 0, time.Local)
 
-	older, err := store.Create("旧的", nil, base)
+	older, err := store.Create("标题", "旧的", nil, base)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
-	newer, err := store.Create("新的", nil, base.Add(time.Minute))
+	newer, err := store.Create("标题", "新的", nil, base.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
 	// 编辑旧的那条之后，它才是「最近一次活动」最新的
 	text := "旧的（刚改）"
-	if _, err := store.Update(older.ID, &text, nil, false, base.Add(2*time.Minute).UnixMilli()); err != nil {
+	if _, err := store.Update(older.ID, nil, &text, nil, false, base.Add(2*time.Minute).UnixMilli()); err != nil {
 		t.Fatalf("改消息失败：%v", err)
 	}
 

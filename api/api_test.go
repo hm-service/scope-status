@@ -253,7 +253,7 @@ type messagesPayload struct {
 func TestMessageLifecycle(t *testing.T) {
 	env := testenv.New(t, testenv.DefaultSource)
 
-	created := call(t, env, http.MethodPost, "/api/messages", `{"text":"你好 world"}`)
+	created := call(t, env, http.MethodPost, "/api/messages", `{"title":"你好","text":"你好 world"}`)
 	if created.status != http.StatusCreated {
 		t.Fatalf("新建状态码 = %d（%s）", created.status, created.body)
 	}
@@ -315,7 +315,7 @@ func TestUploadAndDownload(t *testing.T) {
 	}
 
 	created := decode[messageView](t, call(t, env, http.MethodPost, "/api/messages",
-		fmt.Sprintf(`{"attachments":[{"sha256":"%s","name":"测试.txt"}]}`, attachment.SHA256)).body)
+		fmt.Sprintf(`{"title":"附件测试","attachments":[{"sha256":"%s","name":"测试.txt"}]}`, attachment.SHA256)).body)
 	if len(created.Attachments) != 1 || created.Attachments[0].URL == "" {
 		t.Fatalf("新建带附件的消息不对：%+v", created)
 	}
@@ -399,7 +399,7 @@ func TestEventsStream(t *testing.T) {
 	// 消息有变更要主动推一帧
 	go func() {
 		time.Sleep(50 * time.Millisecond)
-		call(t, env, http.MethodPost, "/api/messages", `{"text":"推送测试"}`)
+		call(t, env, http.MethodPost, "/api/messages", `{"title":"推送","text":"推送测试"}`)
 	}()
 	third := readEvent(t, reader)
 	if third.name != "messages" || !strings.Contains(third.data, "推送测试") {

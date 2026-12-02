@@ -47,6 +47,7 @@ type MessageStats struct {
 }
 
 type messageFile struct {
+	Title       string           `json:"title,omitempty"`
 	Text        string           `json:"text"`
 	UpdatedAt   *int64           `json:"updatedAt,omitempty"`
 	Attachments []attachmentFile `json:"attachments"`
@@ -284,15 +285,15 @@ func (s *MessageStore) Stats() (MessageStats, error) {
 }
 
 // Create 新建一条消息，返回它的完整内容。
-func (s *MessageStore) Create(text string, refs []AttachmentRef, now time.Time) (*core.Message, error) {
+func (s *MessageStore) Create(title, text string, refs []AttachmentRef, now time.Time) (*core.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	attachments, err := s.resolveAttachments(refs)
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(text) == "" && len(attachments) == 0 {
-		return nil, core.BadRequest(i18n.KeyMessageEmpty)
+	if strings.TrimSpace(title) == "" {
+		return nil, core.BadRequest(i18n.KeyMessageTitleRequired)
 	}
 	id, err := core.NewMessageID(now, func(candidate string) bool {
 		_, err := os.Stat(s.messagePath(candidate))
@@ -301,7 +302,7 @@ func (s *MessageStore) Create(text string, refs []AttachmentRef, now time.Time) 
 	if err != nil {
 		return nil, err
 	}
-	data := messageFile{Text: text, Attachments: attachments, IsDeleted: false}
+	data := messageFile{Title: title, Text: text, Attachments: attachments, IsDeleted: false}
 	if err := s.write(id, &data); err != nil {
 		return nil, err
 	}
@@ -309,12 +310,18 @@ func (s *MessageStore) Create(text string, refs []AttachmentRef, now time.Time) 
 }
 
 // Update 改正文 / 附件。读改写整段在同一把锁下，和 Delete 不会交错。
-func (s *MessageStore) Update(id string, text *string, refs []AttachmentRef, replaceAttachments bool, nowMs int64) (*core.Message, error) {
+func (s *MessageStore) Update(id string, title, text *string, refs []AttachmentRef, replaceAttachments bool, nowMs int64) (*core.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	data, err := s.locate(id)
 	if err != nil {
 		return nil, err
+	}
+	if title != nil {
+		if strings.TrimSpace(*title) == "" {
+			return nil, core.BadRequest(i18n.KeyMessageTitleRequired)
+		}
+		data.Title = *title
 	}
 	if text != nil {
 		data.Text = *text
@@ -325,9 +332,6 @@ func (s *MessageStore) Update(id string, text *string, refs []AttachmentRef, rep
 			return nil, err
 		}
 		data.Attachments = attachments
-	}
-	if strings.TrimSpace(data.Text) == "" && len(data.Attachments) == 0 {
-		return nil, core.BadRequest(i18n.KeyMessageEmpty)
 	}
 	data.UpdatedAt = &nowMs
 	if err := s.write(id, data); err != nil {
@@ -530,6 +534,7 @@ func (s *MessageStore) read(id string) (*core.Message, bool, error) {
 	}
 	return &core.Message{
 		ID:          id,
+		Title:       data.Title,
 		Text:        data.Text,
 		UpdatedAt:   data.UpdatedAt,
 		IsDeleted:   data.IsDeleted,
@@ -560,6 +565,12 @@ func (s *MessageStore) decode(id string) (*messageFile, error) {
 	var text string
 	if err := decodeField(raw, "text", &text); err != nil {
 		return nil, core.ServerError(i18n.KeyMessageFileFields, name)
+	}
+	var title string
+	if field, ok := raw["title"]; ok && string(field) != "null" {
+		if err := json.Unmarshal(field, &title); err != nil {
+			return nil, core.ServerError(i18n.KeyMessageFileFields, name)
+		}
 	}
 	var deleted bool
 	if err := decodeField(raw, "isDeleted", &deleted); err != nil {
@@ -594,6 +605,7 @@ func (s *MessageStore) decode(id string) (*messageFile, error) {
 		attachments = append(attachments, item)
 	}
 	return &messageFile{
+		Title:       title,
 		Text:        text,
 		UpdatedAt:   updatedAt,
 		Attachments: attachments,

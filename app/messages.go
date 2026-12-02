@@ -50,8 +50,8 @@ func (s *MessageService) PayloadSince(since int64) (core.MessagesPayload, error)
 	}, nil
 }
 
-func (s *MessageService) Create(text string, refs []store.AttachmentRef) (*core.Message, error) {
-	message, err := s.store.Create(text, refs, time.Now())
+func (s *MessageService) Create(title, text string, refs []store.AttachmentRef) (*core.Message, error) {
+	message, err := s.store.Create(title, text, refs, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -59,8 +59,8 @@ func (s *MessageService) Create(text string, refs []store.AttachmentRef) (*core.
 	return message, nil
 }
 
-func (s *MessageService) Update(id string, text *string, refs []store.AttachmentRef, replaceAttachments bool) (*core.Message, error) {
-	message, err := s.store.Update(id, text, refs, replaceAttachments, time.Now().UnixMilli())
+func (s *MessageService) Update(id string, title, text *string, refs []store.AttachmentRef, replaceAttachments bool) (*core.Message, error) {
+	message, err := s.store.Update(id, title, text, refs, replaceAttachments, time.Now().UnixMilli())
 	if err != nil {
 		return nil, err
 	}

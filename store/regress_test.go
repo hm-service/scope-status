@@ -14,7 +14,7 @@ import (
 // 回归：消息 id 来自文件名，不出现在 json 里 —— 曾经把 id 当成 json 字段读取过。
 func TestRegressMessageIDSnapshotFromFileName(t *testing.T) {
 	store := newStore(t, 1024)
-	message, err := store.Create("正文", nil, time.Now())
+	message, err := store.Create("标题", "正文", nil, time.Now())
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}

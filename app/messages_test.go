@@ -23,12 +23,12 @@ func newMessageService(t *testing.T) (*MessageService, *Monitor) {
 // 列表里每条消息都给完整内容，新的在前。
 func TestPayloadGivesFullMessages(t *testing.T) {
 	service, _ := newMessageService(t)
-	first, err := service.Create("第一条", nil)
+	first, err := service.Create("标题", "第一条", nil)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
 	time.Sleep(2 * time.Millisecond)
-	second, err := service.Create("第二条", nil)
+	second, err := service.Create("标题", "第二条", nil)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
@@ -53,7 +53,7 @@ func TestMutationsBroadcast(t *testing.T) {
 	sub := monitor.Subscribe(i18n.Zh)
 	defer monitor.Unsubscribe(sub)
 
-	message, err := service.Create("你好", nil)
+	message, err := service.Create("标题", "你好", nil)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
@@ -62,7 +62,7 @@ func TestMutationsBroadcast(t *testing.T) {
 		t.Fatalf("新建应该推一帧消息：%+v", events)
 	}
 
-	if _, err := service.Update(message.ID, ptr("改过了"), nil, false); err != nil {
+	if _, err := service.Update(message.ID, nil, ptr("改过了"), nil, false); err != nil {
 		t.Fatalf("改消息失败：%v", err)
 	}
 	if _, err := service.Delete(message.ID); err != nil {
@@ -84,8 +84,8 @@ func TestFailedMutationDoesNotBroadcast(t *testing.T) {
 	service, monitor := newMessageService(t)
 	sub := monitor.Subscribe(i18n.Zh)
 	defer monitor.Unsubscribe(sub)
-	if _, err := service.Create("   ", nil); err == nil {
-		t.Fatal("空消息应该失败")
+	if _, err := service.Create("  ", "正文", nil); err == nil {
+		t.Fatal("空标题应该失败")
 	}
 	if events := sub.Drain(); len(events) != 0 {
 		t.Fatalf("失败的变更不该推送：%+v", events)
@@ -99,15 +99,15 @@ func TestPayloadSinceFiltersByActivity(t *testing.T) {
 	base := time.Date(2026, 10, 14, 12, 0, 0, 0, time.Local)
 
 	// 时间要可控：直接写存储，不靠 sleep
-	older, err := store.Create("旧的", nil, base)
+	older, err := store.Create("标题", "旧的", nil, base)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
-	if _, err := store.Create("新的", nil, base.Add(time.Minute)); err != nil {
+	if _, err := store.Create("标题", "新的", nil, base.Add(time.Minute)); err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
 	// 编辑旧的那条：它的活动时间因此变成最新的
-	if _, err := store.Update(older.ID, ptr("旧的（刚改）"), nil, false, base.Add(2*time.Minute).UnixMilli()); err != nil {
+	if _, err := store.Update(older.ID, nil, ptr("旧的（刚改）"), nil, false, base.Add(2*time.Minute).UnixMilli()); err != nil {
 		t.Fatalf("改消息失败：%v", err)
 	}
 	newest := base.Add(2 * time.Minute).UnixMilli()
@@ -156,7 +156,7 @@ func TestPayloadSinceFiltersByActivity(t *testing.T) {
 
 func TestUpdatedAtStamped(t *testing.T) {
 	service, _ := newMessageService(t)
-	message, err := service.Create("原文", nil)
+	message, err := service.Create("标题", "原文", nil)
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
@@ -164,7 +164,7 @@ func TestUpdatedAtStamped(t *testing.T) {
 		t.Fatalf("新建的消息不该有编辑时间：%v", *message.UpdatedAt)
 	}
 	before := time.Now().UnixMilli()
-	updated, err := service.Update(message.ID, ptr("改过了"), nil, false)
+	updated, err := service.Update(message.ID, nil, ptr("改过了"), nil, false)
 	if err != nil {
 		t.Fatalf("改消息失败：%v", err)
 	}

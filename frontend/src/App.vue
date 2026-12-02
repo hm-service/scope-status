@@ -1,24 +1,22 @@
 <script setup lang="ts">
-import LinksPanel from './components/LinksPanel.vue'
-import MessagesPanel from './components/MessagesPanel.vue'
-import ServicesPanel from './components/ServicesPanel.vue'
-import SummaryBars from './components/SummaryBars.vue'
-import TabsBar from './components/TabsBar.vue'
+import MessagesSide from './components/MessagesSide.vue'
+import SitesPanel from './components/SitesPanel.vue'
+import StarPanel from './components/StarPanel.vue'
 import TopBar from './components/TopBar.vue'
 import { footerVisible, state } from './store'
 </script>
 
 <template>
-  <div class="shell">
+  <div class="app-shell">
     <TopBar />
-    <SummaryBars />
-    <TabsBar />
-    <main>
-      <LinksPanel />
-      <ServicesPanel />
-      <MessagesPanel />
-    </main>
-    <footer class="footer" id="footer" :hidden="!footerVisible">
+    <div class="app-body">
+      <StarPanel />
+      <aside class="app-side">
+        <SitesPanel />
+        <MessagesSide />
+      </aside>
+    </div>
+    <footer class="app-foot" id="footer" :hidden="!footerVisible">
       <span id="error" class="error" :hidden="!state.error">{{ state.error }}</span>
       <span id="notice" class="notice" :class="state.notice?.tone" :hidden="!state.notice">{{ state.notice?.message }}</span>
     </footer>

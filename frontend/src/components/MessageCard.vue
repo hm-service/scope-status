@@ -1,39 +1,73 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ICONS } from '../icons'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { t } from '../i18n'
-import { deleteMessage, openCompose } from '../store'
+import { deleteMessage } from '../store'
 import type { Message } from '../types'
-import FileRow from './FileRow.vue'
 import TimeStamp from './TimeStamp.vue'
 
 const props = defineProps<{ message: Message }>()
+const emit = defineEmits<{ open: []; edit: [] }>()
 
-const attachments = computed(() => props.message.attachments || [])
+const title = computed(() => {
+  const text = (props.message.title || '').trim()
+  if (text) return text
+  const firstLine = (props.message.text || '').split('\n')[0].trim()
+  if (firstLine) return firstLine
+  const attachment = props.message.attachments?.[0]
+  return attachment ? attachment.name : '—'
+})
+
+const preview = computed(() => {
+  const text = (props.message.text || '').trim()
+  // 老消息没有标题时标题已经用正文首行兜底，再显示预览就重复了
+  return text && props.message.title?.trim() ? text : ''
+})
+
+const confirming = ref(false)
+let timer: number | null = null
+
+function stopTimer(): void {
+  if (timer !== null) {
+    window.clearTimeout(timer)
+    timer = null
+  }
+}
+
+function onDelete(): void {
+  if (!confirming.value) {
+    confirming.value = true
+    stopTimer()
+    timer = window.setTimeout(() => {
+      confirming.value = false
+      timer = null
+    }, 3000)
+    return
+  }
+  stopTimer()
+  confirming.value = false
+  void deleteMessage(props.message.id)
+}
+
+onBeforeUnmount(stopTimer)
 </script>
 
 <template>
-  <article class="msg-card">
-    <header class="msg-card-head">
+  <article class="announce">
+    <button type="button" class="announce-main" @click="emit('open')">
       <TimeStamp :created-at="message.createdAt" :updated-at="message.updatedAt ?? null" />
-    </header>
-    <p v-if="message.text" class="msg-text">{{ message.text }}</p>
-    <ul v-if="attachments.length" class="file-list msg-files">
-      <FileRow
-        v-for="(attachment, index) in attachments"
-        :key="`${attachment.sha256}:${index}`"
-        :attachment="attachment"
-      />
-    </ul>
-    <footer class="msg-foot">
-      <span class="msg-actions">
-        <button class="link-action" type="button" @click="openCompose({ mode: 'edit', message })">
-          <span class="icon" aria-hidden="true" v-html="ICONS.pencil"></span>{{ t('messages.action.edit') }}
-        </button>
-        <button class="link-action is-danger" type="button" @click="deleteMessage(message.id)">
-          <span class="icon" aria-hidden="true" v-html="ICONS.trash"></span>{{ t('messages.action.delete') }}
-        </button>
-      </span>
-    </footer>
+      <strong class="announce-title">{{ title }}</strong>
+      <p v-if="preview" class="announce-preview">{{ preview }}</p>
+    </button>
+    <div class="announce-actions">
+      <button type="button" class="link-action" @click.stop="emit('edit')">{{ t('messages.action.edit') }}</button>
+      <button
+        type="button"
+        class="link-action is-danger"
+        :class="{ 'is-confirming': confirming }"
+        @click.stop="onDelete"
+      >
+        {{ confirming ? t('messages.confirmDelete') : t('messages.action.delete') }}
+      </button>
+    </div>
   </article>
 </template>

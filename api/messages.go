@@ -58,6 +58,15 @@ func (s *Server) handleMessageCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	title, err := bodyString(raw, "title")
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if title == nil || strings.TrimSpace(*title) == "" {
+		writeError(w, r, core.BadRequest(i18n.KeyMessageTitleRequired))
+		return
+	}
 	text, err := bodyString(raw, "text")
 	if err != nil {
 		writeError(w, r, err)
@@ -68,7 +77,7 @@ func (s *Server) handleMessageCreate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	message, err := s.opts.App.Messages.Create(deref(text), refs)
+	message, err := s.opts.App.Messages.Create(strings.TrimSpace(*title), deref(text), refs)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -93,6 +102,15 @@ func (s *Server) handleMessageUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	title, err := bodyString(raw, "title")
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if title != nil && strings.TrimSpace(*title) == "" {
+		writeError(w, r, core.BadRequest(i18n.KeyMessageTitleRequired))
+		return
+	}
 	text, err := bodyString(raw, "text")
 	if err != nil {
 		writeError(w, r, err)
@@ -103,7 +121,7 @@ func (s *Server) handleMessageUpdate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	message, err := s.opts.App.Messages.Update(r.PathValue("message_id"), text, refs, replace)
+	message, err := s.opts.App.Messages.Update(r.PathValue("message_id"), title, text, refs, replace)
 	if err != nil {
 		writeError(w, r, err)
 		return

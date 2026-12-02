@@ -72,6 +72,7 @@ export interface Attachment {
 export interface Message {
   id: string
   createdAt: number
+  title?: string | null
   text?: string | null
   updatedAt?: number | null
   attachments?: Attachment[]
@@ -87,6 +88,7 @@ export interface MessagesFrame {
 }
 
 export interface MessageInput {
+  title?: string
   text?: string
   attachments?: { sha256: string; name: string }[]
 }

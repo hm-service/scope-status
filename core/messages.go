@@ -80,9 +80,10 @@ type Attachment struct {
 	Size   int64
 }
 
-// Message 是一条消息的领域形状：只有正文与附件，没有可见性之说。
+// Message 是一条消息的领域形状：标题、正文与附件，没有可见性之说。
 type Message struct {
 	ID          string
+	Title       string
 	Text        string
 	UpdatedAt   *int64
 	IsDeleted   bool
@@ -101,6 +102,7 @@ type AttachmentView struct {
 type MessageView struct {
 	ID          string           `json:"id"`
 	CreatedAt   int64            `json:"createdAt"`
+	Title       string           `json:"title"`
 	Text        string           `json:"text"`
 	UpdatedAt   *int64           `json:"updatedAt"`
 	Attachments []AttachmentView `json:"attachments"`
@@ -140,6 +142,7 @@ func (m *Message) View() MessageView {
 	return MessageView{
 		ID:          m.ID,
 		CreatedAt:   m.CreatedAt.UnixMilli(),
+		Title:       m.Title,
 		Text:        m.Text,
 		UpdatedAt:   m.UpdatedAt,
 		Attachments: attachments,

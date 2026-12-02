@@ -37,6 +37,7 @@ interface ComposeState {
   open: boolean
   mode: 'create' | 'edit'
   target: Message | null
+  title: string
   text: string
   draftFiles: Attachment[]
   uploading: number
@@ -69,6 +70,7 @@ export const state = reactive({
     open: false,
     mode: 'create',
     target: null,
+    title: '',
     text: '',
     draftFiles: [],
     uploading: 0,
@@ -322,11 +324,11 @@ export async function refreshUnread(): Promise<void> {
 }
 
 function messagesTabActive(): boolean {
-  return state.tab === 'messages'
+  // 星图界面里消息始终在右栏可见，不存在「切到消息页才算读过」这回事。
+  return true
 }
 
 export async function deleteMessage(id: string): Promise<void> {
-  if (!window.confirm(t('messages.delete.confirm'))) return
   try {
     const result = await api.deleteMessage(id)
     state.messages = state.messages.filter((message) => message.id !== id)
@@ -344,6 +346,7 @@ export function openCompose(options: { mode?: 'create' | 'edit'; message?: Messa
   compose.mode = isEdit ? 'edit' : 'create'
   compose.target = isEdit ? options.message! : null
   compose.draftFiles = isEdit ? [...(options.message!.attachments || [])] : []
+  compose.title = isEdit ? options.message!.title || '' : ''
   compose.text = isEdit ? options.message!.text || '' : ''
   compose.uploading = 0
   compose.error = ''
@@ -357,8 +360,14 @@ export function closeCompose(): void {
   compose.target = null
   compose.draftFiles = []
   compose.uploading = 0
+  compose.title = ''
   compose.text = ''
   compose.error = ''
+}
+
+export function toggleCompose(): void {
+  if (state.compose.open) closeCompose()
+  else openCompose()
 }
 
 export function removeDraftFile(index: number): void {
@@ -381,14 +390,15 @@ export async function uploadFiles(files: File[]): Promise<void> {
   }
 }
 
-export async function submitCompose(): Promise<void> {
+export async function submitCompose(): Promise<boolean> {
   const compose = state.compose
   if (compose.uploading > 0) {
     compose.error = t('messages.compose.uploadingWait')
-    return
+    return false
   }
   const isEdit = compose.mode === 'edit' && Boolean(compose.target)
   const body: MessageInput = {
+    title: compose.title.trim(),
     text: compose.text,
     attachments: compose.draftFiles.map(({ sha256, name }) => ({ sha256, name })),
   }
@@ -399,8 +409,10 @@ export async function submitCompose(): Promise<void> {
     else await api.createMessage(body)
     closeCompose()
     showNotice(isEdit ? t('messages.compose.saved') : t('messages.compose.sent'), 'ok')
+    return true
   } catch (error) {
     compose.error = t(isEdit ? 'messages.compose.saveFailed' : 'messages.compose.sendFailed', { message: errorMessage(error) })
+    return false
   } finally {
     state.submitting = false
   }

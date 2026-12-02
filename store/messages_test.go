@@ -32,7 +32,7 @@ func errorKey(t *testing.T, err error) i18n.Key {
 
 func create(t *testing.T, store *MessageStore, text string, refs []AttachmentRef) *core.Message {
 	t.Helper()
-	message, err := store.Create(text, refs, time.Now())
+	message, err := store.Create("标题", text, refs, time.Now())
 	if err != nil {
 		t.Fatalf("建消息失败：%v", err)
 	}
@@ -62,11 +62,14 @@ func TestCreateListAndOrder(t *testing.T) {
 
 func TestCreateValidation(t *testing.T) {
 	store := newStore(t, 1024)
-	if key := errorKey(t, mustErr(store.Create("   ", nil, time.Now()))); key != i18n.KeyMessageEmpty {
-		t.Fatalf("空消息的错误键 = %q", key)
+	if key := errorKey(t, mustErr(store.Create("   ", "正文", nil, time.Now()))); key != i18n.KeyMessageTitleRequired {
+		t.Fatalf("空标题的错误键 = %q", key)
+	}
+	if _, err := store.Create("只有标题", "", nil, time.Now()); err != nil {
+		t.Fatalf("只有标题的公告应该允许：%v", err)
 	}
 	refs := []AttachmentRef{{SHA256: strings.Repeat("a", 64), Name: "a.txt"}}
-	if key := errorKey(t, mustErr(store.Create("x", refs, time.Now()))); key != i18n.KeyMessageFileNotInPool {
+	if key := errorKey(t, mustErr(store.Create("标题", "x", refs, time.Now()))); key != i18n.KeyMessageFileNotInPool {
 		t.Fatalf("池子里没有的附件应该被拒：%q", key)
 	}
 }
@@ -75,15 +78,15 @@ func TestUpdateAndDelete(t *testing.T) {
 	store := newStore(t, 1024)
 	message := create(t, store, "原文", nil)
 
-	updated, err := store.Update(message.ID, ptr("改过了"), nil, false, 1234)
+	updated, err := store.Update(message.ID, nil, ptr("改过了"), nil, false, 1234)
 	if err != nil {
 		t.Fatalf("改失败：%v", err)
 	}
 	if updated.Text != "改过了" || updated.UpdatedAt == nil || *updated.UpdatedAt != 1234 {
 		t.Fatalf("改的结果不对：%+v", updated)
 	}
-	if key := errorKey(t, mustErr(store.Update(message.ID, ptr("  "), nil, true, 1234))); key != i18n.KeyMessageEmpty {
-		t.Fatalf("改成空消息应该被拒：%q", key)
+	if _, err := store.Update(message.ID, nil, ptr(""), nil, true, 1234); err != nil {
+		t.Fatalf("清空正文应该允许（标题还在）：%v", err)
 	}
 
 	if _, err := store.Delete(message.ID); err != nil {
@@ -119,7 +122,7 @@ func TestConcurrentUpdateAndDeleteKeepsDeletion(t *testing.T) {
 	deleteDone := make(chan error, 1)
 	go func() {
 		<-start
-		_, err := store.Update(message.ID, &huge, nil, false, 1)
+		_, err := store.Update(message.ID, nil, &huge, nil, false, 1)
 		updateDone <- err
 	}()
 	go func() {

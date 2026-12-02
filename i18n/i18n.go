@@ -94,6 +94,7 @@ const (
 	KeyMessageNameMissing    Key = "messages.error.name-missing"
 	KeyMessageNameInvalid    Key = "messages.error.name-invalid"
 	KeyMessageEmpty          Key = "messages.error.empty"
+	KeyMessageTitleRequired  Key = "messages.error.title-required"
 	KeyMessageAttsNotArray   Key = "messages.error.attachments-not-array"
 	KeyMessageSHABad         Key = "messages.error.sha-invalid"
 	KeyMessageSHAFormat      Key = "messages.error.sha-format"
@@ -208,6 +209,7 @@ var zh = map[Key]string{
 	KeyMessageNameMissing:    "缺少附件名（上传时带 ?name=）",
 	KeyMessageNameInvalid:    "附件名不合法",
 	KeyMessageEmpty:          "正文和附件至少要有一个",
+	KeyMessageTitleRequired:  "标题不能为空",
 	KeyMessageAttsNotArray:   "attachments 必须是数组",
 	KeyMessageSHABad:         "附件 sha256 不合法：%s",
 	KeyMessageSHAFormat:      "sha256 不合法",
@@ -316,6 +318,7 @@ var en = map[Key]string{
 	KeyMessageNameMissing:    "missing attachment name (upload with ?name=)",
 	KeyMessageNameInvalid:    "bad attachment name",
 	KeyMessageEmpty:          "a message needs text or an attachment",
+	KeyMessageTitleRequired:  "title is required",
 	KeyMessageAttsNotArray:   "attachments must be a list",
 	KeyMessageSHABad:         "bad attachment sha256: %s",
 	KeyMessageSHAFormat:      "bad sha256",

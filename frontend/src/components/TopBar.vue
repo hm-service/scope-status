@@ -3,63 +3,46 @@ import { computed } from 'vue'
 import { THEME_ICONS } from '../icons'
 import { t } from '../i18n'
 import {
-  closeMenu,
+  links,
   refreshStatus,
   reloadConfig,
+  services,
   state,
   streamClass,
   streamText,
   streamTitle,
-  subtitle,
   title,
   toggleLang,
-  toggleMenu,
   toggleTheme,
-  updatedText,
 } from '../store'
 
+const servicesOnline = computed(() => services.value.filter((service) => service.online).length)
+const linksOnline = computed(() => links.value.filter((link) => link.online).length)
 const themeTitle = computed(() => (state.theme === 'light' ? t('actions.toDark') : t('actions.toLight')))
 </script>
 
 <template>
-  <header class="topbar">
+  <header class="app-top">
     <div class="brand">
       <h1 id="title">{{ title }}</h1>
       <p class="meta">
-        <span id="subtitle">{{ subtitle }}</span>
-        <span class="sep">·</span>
-        <span class="meta-right">
-          <span id="updated">{{ updatedText }}</span>
-          <span class="sep">·</span>
-          <span id="stream" :class="streamClass" :title="streamTitle || undefined">{{ streamText }}</span>
-        </span>
+        <span id="services-meta">{{ services.length ? t('star.meta.services', { online: servicesOnline, total: services.length }) : t('star.meta.servicesEmpty') }}</span>
+        <span class="sep">/</span>
+        <span id="links-meta">{{ links.length ? t('star.meta.links', { online: linksOnline, total: links.length }) : t('star.meta.linksEmpty') }}</span>
+        <span class="sep">/</span>
+        <span id="messages-meta">{{ state.messages.length ? t('star.meta.messages', { count: state.messages.length }) : t('star.meta.messagesEmpty') }}</span>
+        <span id="stream" :class="streamClass" :title="streamTitle || undefined">{{ streamText }}</span>
       </p>
     </div>
-    <div class="actions" id="actions">
-      <button
-        id="menu"
-        type="button"
-        class="btn btn-icon"
-        :title="t('actions.more')"
-        :aria-label="t('actions.moreLabel')"
-        aria-haspopup="true"
-        :aria-expanded="state.menuOpen"
-        @click.stop="toggleMenu"
-      >⋯</button>
-      <button id="refresh" type="button" class="btn" :title="t('actions.refreshTitle')" :disabled="state.refreshing" @click="refreshStatus">
+    <div class="app-actions">
+      <button id="refresh" type="button" :title="t('actions.refreshTitle')" :disabled="state.refreshing" @click="refreshStatus">
         {{ state.refreshing ? t('actions.refreshing') : t('actions.refresh') }}
       </button>
-      <button id="reload" type="button" class="btn" :title="t('actions.reloadTitle')" :disabled="state.reloading" @click="reloadConfig">
+      <button id="reload" type="button" :title="t('actions.reloadTitle')" :disabled="state.reloading" @click="reloadConfig">
         {{ state.reloading ? t('actions.reloading') : t('actions.reload') }}
       </button>
-      <button id="lang" type="button" class="btn" :title="t('actions.langTitle')" @click="toggleLang">{{ t('actions.lang') }}</button>
-      <button id="theme" type="button" class="btn btn-icon" :title="themeTitle" v-html="THEME_ICONS[state.theme]" @click="toggleTheme"></button>
-      <div class="menu" id="menu-panel" :hidden="!state.menuOpen">
-        <button type="button" class="menu-item" @click="closeMenu(); refreshStatus()">{{ t('actions.refresh') }}</button>
-        <button type="button" class="menu-item" @click="closeMenu(); reloadConfig()">{{ t('actions.reload') }}</button>
-        <button type="button" class="menu-item" @click="closeMenu(); toggleLang()">{{ t('actions.langTitle') }}</button>
-        <button type="button" class="menu-item" @click="closeMenu(); toggleTheme()">{{ t('actions.theme') }}</button>
-      </div>
+      <button id="lang" type="button" :title="t('actions.langTitle')" @click="toggleLang">{{ t('actions.lang') }}</button>
+      <button id="theme" type="button" :title="themeTitle" v-html="THEME_ICONS[state.theme]" @click="toggleTheme"></button>
     </div>
   </header>
 </template>
