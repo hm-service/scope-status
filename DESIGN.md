@@ -27,11 +27,11 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
 
 - 配置与状态同目录，配置路径写死为 `<DATA_DIR>/source.yaml`：容器把配置当 ConfigMap 挂在数据目录里，
   状态挂 PVC；挂一个卷就是应用的全部。
-- 三个密钥（`AUTH_TOKEN` / `SESSION_SIGNING_KEY` / `READYZ_TOKEN`）走 `k8s.scope-status.yaml` 里的 `Secret`
-  （`envFrom.secretRef`），清单里只是占位值，部署前必须换掉；`ConfigMap` 只放非敏感项。
+- 三个密钥（`AUTH_TOKEN` / `SESSION_SIGNING_KEY` / `READYZ_TOKEN`）由部署侧以环境变量注入，
+  建议走 `Secret` + `envFrom.secretRef`；`ConfigMap` 只放非敏感项。
 - 启动即失败：`AUTH_TOKEN` / `SESSION_SIGNING_KEY` 没设或形状不合规 / 配置文件不存在 / 解析不通过 / 数据目录不存在或不可写，进程直接报错退出，不做任何降级。
 - 配置路径没有第二个来源，也没有环境变量能改它；改 `DATA_DIR` 就等于改配置路径，界面上与 `/api/stats` 里显示的永远是当前生效的那一份。
-- Kube 部署时 `<DATA_DIR>/source.yaml` 由人手动放进卷（`podman cp` 或宿主目录型 PV），清单里不挂它。
+- 集群清单由线上运维维护，不在仓库里；`<DATA_DIR>/source.yaml` 手动放进卷（`podman cp` 或宿主目录型 PV）。
 - 工具链版本在 `go.mod`、`Dockerfile`、CI、`frontend/package.json` 四处对齐（当前 go 1.27.4 / node 26.14.0 / pnpm 12.25.1）。
 
 ## 2. 页面
@@ -246,9 +246,6 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
   浏览器进站先看 `localStorage` 里有没有 token，没有就去 `/auth`；任何 API 回 `401` 就清掉本地 token 并回认证页。
 - token 就存在 `localStorage` 里：页面用 Vue 的插值渲染消息，没有任何用户内容进 `innerHTML`，
   不存在把 token 读走的注入点。
-- 未读只有浏览器一侧知道：读到哪儿的记号（`scope-status-messages-read`，值是消息「最近一次活动」的 Unix 毫秒）
-  存 `localStorage`，服务端不存任何人的读状态；未读数就是拿这个记号问 `GET /api/messages?since=` 得到的
-  `summary.total`。人正看着消息那屏就算已读，切走时再问一次。
 - 公告的标题、正文与附件对所有进站的人可见、可改、可删；盘上是明文，没有第二种可见性。
 - 应用不做 TLS / 限流，交给反代；应用只做输入上限与校验（体积、字段长度、类型）。
 - 附件名只取最后一段并去掉控制字符，不当路径用。

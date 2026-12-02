@@ -304,17 +304,3 @@ func TestMonitorIgnoresNegativeStreamInterval(t *testing.T) {
 		t.Fatalf("间隔 = %v", monitor.StreamInterval())
 	}
 }
-
-// 回归：空闲时循环会睡一分钟，订阅者连上必须立刻把它叫醒——
-// 否则首帧探得快的时候（比如图标改成异步之后），新打开的页面要僵一分钟。
-func waitForSnapshot(t *testing.T, monitor *Monitor, previous *core.Snapshot, timeout time.Duration) bool {
-	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		if current := monitor.Current(); current != nil && current != previous {
-			return true
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	return false
-}

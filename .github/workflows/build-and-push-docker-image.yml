@@ -8,8 +8,6 @@ on:
             - "AGENTS.md"
             - "DESIGN.md"
             - "justfile"
-            - "k8s.scope-status.yaml"
-            - "scope-status.kube"
             - "LICENSE"
             - "README.md"
             - "docs/**"

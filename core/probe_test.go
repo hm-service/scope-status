@@ -240,25 +240,6 @@ func listenTCP(t *testing.T) net.Listener {
 	return listener
 }
 
-func echoUDP(t *testing.T) (string, int) {
-	t.Helper()
-	packet, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("起不了 UDP：%v", err)
-	}
-	t.Cleanup(func() { packet.Close() })
-	go func() {
-		buf := make([]byte, 2048)
-		for {
-			read, from, err := packet.ReadFrom(buf)
-			if err != nil {
-				return
-			}
-			packet.WriteTo(buf[:read], from)
-		}
-	}()
-	return splitAddress(t, packet.LocalAddr().String())
-}
 
 // replyUDP 起一个 UDP 服务：收到任何包都回固定内容；received 非空时把收到的包投进去。
 func replyUDP(t *testing.T, received chan<- []byte, reply []byte) (string, int) {

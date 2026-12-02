@@ -598,13 +598,6 @@ func wantString(node *yaml.Node, key i18n.Key, args ...any) (string, error) {
 	return node.Value, nil
 }
 
-func wantBool(node *yaml.Node, key i18n.Key, args ...any) (bool, error) {
-	if node.Kind != yaml.ScalarNode || node.Tag != "!!bool" {
-		return false, ConfigError(key, args...)
-	}
-	return node.Value == "true", nil
-}
-
 func wantInt(node *yaml.Node, key i18n.Key, args ...any) (int, error) {
 	if node.Kind != yaml.ScalarNode || node.Tag != "!!int" {
 		return 0, ConfigError(key, args...)
@@ -669,13 +662,4 @@ func validURL(raw string) bool {
 		return false
 	}
 	return parsed.Host != ""
-}
-
-func contains(values []string, want string) bool {
-	for _, value := range values {
-		if value == want {
-			return true
-		}
-	}
-	return false
 }

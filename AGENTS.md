@@ -37,7 +37,7 @@ just stop     # 按端口停掉本机这份服务
 
 ## 部署（线上）
 
-- 线上是 k3s：`k8s.scope-status.yaml` 含 Deployment/PVC/ConfigMap；镜像 `latest` + 日期 tag，CI 在 push main 后构建并推送 ghcr + ACR。
+- 线上是 k3s：镜像 `latest` + 日期 tag，CI 在 push main 后构建并推送 ghcr + ACR；集群清单由线上运维维护，不在仓库里。
 - 改镜像后确认 pod 拉到新 digest（节点可能缓存 `latest`），必要时清镜像缓存再滚动。
 - 部署细节属于线上运维，不在本仓库展开；不要擅自改动线上配置。
 

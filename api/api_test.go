@@ -1,7 +1,6 @@
 package api_test
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -436,31 +435,6 @@ func TestReadyzKeepsDetailInLog(t *testing.T) {
 	}
 	if strings.Contains(string(response.body), env.DataDir) {
 		t.Fatalf("不应该把细节回给调用方：%s", response.body)
-	}
-}
-
-type event struct {
-	name string
-	data string
-}
-
-func readEvent(t *testing.T, reader *bufio.Reader) event {
-	t.Helper()
-	var current event
-	for {
-		line, err := reader.ReadString('\n')
-		if err != nil {
-			t.Fatalf("读 SSE 失败：%v", err)
-		}
-		line = strings.TrimRight(line, "\r\n")
-		switch {
-		case strings.HasPrefix(line, "event: "):
-			current.name = strings.TrimPrefix(line, "event: ")
-		case strings.HasPrefix(line, "data: "):
-			current.data = strings.TrimPrefix(line, "data: ")
-		case line == "" && current.name != "":
-			return current
-		}
 	}
 }
 

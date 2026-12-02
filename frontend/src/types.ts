@@ -1,13 +1,7 @@
 // 后端接口的数据形状，字段名以 DESIGN.md 为准。
 
-export type PropertyValue = string | number | boolean | null
-export type PropertyMap = Record<string, PropertyValue>
-
-export interface Summary {
-  total: number
-  online: number
-  offline: number
-}
+type PropertyValue = string | number | boolean | null
+type PropertyMap = Record<string, PropertyValue>
 
 export interface Service {
   name: string
@@ -38,28 +32,13 @@ export interface Link {
   faviconUrl?: string | null
 }
 
-export interface ServiceGroup {
-  id: string
-  label?: string
-  order?: number
-  total: number
-  online: number
-  services?: Service[]
-}
-
 export interface Snapshot {
   title?: string
   generatedAt?: string
-  durationMs?: number | null
   reloadable?: boolean
   reloadCount?: number
-  streamInterval?: number
-  reused?: boolean
   services?: Service[]
-  servicesGroups?: ServiceGroup[]
-  servicesSummary?: Summary
   links?: Link[]
-  linksSummary?: Summary
 }
 
 export interface Attachment {
@@ -80,11 +59,6 @@ export interface Message {
 
 export interface MessagesFrame {
   messages: Message[]
-  summary?: {
-    total: number
-    /** 所有消息里最近一次活动（编辑也算）的 Unix 毫秒；前端拿它记「读到这儿」。 */
-    latestAt?: number
-  }
 }
 
 export interface MessageInput {

@@ -15,8 +15,6 @@ export type I18nKey = string
 const TABLES: Record<Lang, Record<string, string>> = { zh, en }
 const LANG_STORAGE_KEY = 'lang'
 
-export const LANGS: Lang[] = ['zh', 'en']
-
 /** 默认按 navigator.language：zh* → 简体中文，其余 → English。 */
 function detectLang(): Lang {
   const preferred = typeof navigator === 'undefined' ? '' : navigator.language || ''

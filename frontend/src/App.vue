@@ -17,7 +17,6 @@ import { footerVisible, state } from './store'
       </aside>
     </div>
     <footer class="app-foot" id="footer" :hidden="!footerVisible">
-      <span id="error" class="error" :hidden="!state.error">{{ state.error }}</span>
       <span id="notice" class="notice" :class="state.notice?.tone" :hidden="!state.notice">{{ state.notice?.message }}</span>
     </footer>
   </div>
@@ -69,7 +68,6 @@ import { footerVisible, state } from './store'
   color: var(--muted);
 }
 .app-foot[hidden] { display: none; }
-.app-foot .error { color: var(--warn); white-space: pre-wrap; }
 .app-foot .notice { white-space: pre-wrap; }
 .app-foot .notice.ok { color: var(--up); }
 .app-foot .notice.bad { color: var(--down); }

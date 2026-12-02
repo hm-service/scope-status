@@ -1,17 +1,5 @@
 // 数字 / 体积的小格式化，单位不翻译。
 
-export function latencyText(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return ''
-  if (ms < 1) return '<1 ms'
-  return `${Math.round(ms)} ms`
-}
-
-/** 本轮探测耗时：毫秒或秒（保留两位）。 */
-export function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return '–'
-  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`
-}
-
 export function formatSize(bytes: number | null | undefined): string {
   if (!bytes) return '0 B'
   if (bytes < 1024) return `${bytes} B`

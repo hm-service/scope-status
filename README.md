@@ -269,8 +269,6 @@ frontend/            前端工程（pnpm + Vite + Vue + TS），文案在 fronte
 AGENTS.md            项目约定：命令、分层、部署与提交规范
 internal/testenv/    测试脚手架：临时 DATA_DIR、临时配置、现成的测试服务
 docs/                截图与反代示例
-k8s.scope-status.yaml  Pod + PVC + ConfigMap（podman kube play / systemd 模板）
-scope-status.kube      systemd quadlet 模板
 ```
 
 ## 部署
@@ -278,13 +276,13 @@ scope-status.kube      systemd quadlet 模板
 ```bash
 just build                                    # .dist/app-linux-amd64 / arm64
 docker build -t scope-status .               # 或 podman build
-podman kube play k8s.scope-status.yaml         # ConfigMap 注环境变量，PVC 挂 /data
 ```
 
 - 镜像分三个阶段：node 构建前端 → Go 交叉编译静态二进制 → alpine 运行时（只放那一个二进制 + curl/tzdata）。
-- `k8s.scope-status.yaml` 里容器开 `readOnlyRootFilesystem` 并 `drop: ALL`，只有 `/data` 可写；`<DATA_DIR>/source.yaml` 需要自己放进卷里（`podman cp` 或宿主目录型 PV），里面有密码，别提交进公共仓库。
+- 线上是 k3s：CI 在 push main 后构建并推送 `latest` 与日期 tag 到 ghcr + ACR；集群清单由线上运维维护，不在仓库里。
+- 容器以只读根文件系统运行，`drop: ALL`，只有 `/data` 可写；`<DATA_DIR>/source.yaml` 需要自己放进卷里，里面有密码，别提交进公共仓库。
 - 探针分两个：`/livez` 只看进程且不记日志；`/readyz` 查依赖（配置载入、数据目录可写）并记一条审计日志，`READYZ_TOKEN` 能挡住外部探测。两个探针都不需要 `AUTH_TOKEN`，kubelet 不用改。
-- `AUTH_TOKEN` 与 `SESSION_SIGNING_KEY` 在清单里都是占位值，上线前换成自己生成的随机值（`openssl rand -hex 32`）；介意明文的话把这两条挪进 Secret，用 `envFrom.secretRef` 注进来（`READYZ_TOKEN` 同理）。
+- `AUTH_TOKEN` / `SESSION_SIGNING_KEY` / `READYZ_TOKEN` 由部署侧注入（Secret + `envFrom.secretRef`），上线前换成自己生成的随机值（`openssl rand -hex 32`）。
 - 反代配置见 [`docs/reverse-proxy.md`](docs/reverse-proxy.md)（前端是 5 秒轮询，不需要长连接相关的特殊设置）。
 - 数据目录就是全部状态：`messages/` 下的消息与附件，删掉即重建。
 

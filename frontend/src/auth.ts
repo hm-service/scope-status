@@ -21,7 +21,7 @@ export function setSession(token: string): boolean {
   }
 }
 
-export function clearSession(): void {
+function clearSession(): void {
   try {
     localStorage.removeItem(SESSION_KEY)
   } catch {
@@ -42,7 +42,7 @@ export function requireSession(): boolean {
   return false
 }
 
-export function redirectToAuth(): void {
+function redirectToAuth(): void {
   if (location.pathname !== AUTH_PATH) location.replace(AUTH_PATH)
 }
 
