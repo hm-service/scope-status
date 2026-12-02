@@ -4,7 +4,7 @@
 
 交付物是一个**纯静态二进制**：前端产物 `go:embed` 进去，运行时只需要一个数据目录。
 
-![服务页](docs/screenshot-services.png)
+![主界面](docs/screenshot-services.png)
 
 - 后端：Go 标准库 `net/http`，无 CGO、无框架、无 ORM。
 - 前端：pnpm + Vite + Vue 3 + TypeScript，构建产物 `frontend/dist`。
@@ -33,7 +33,7 @@
 ![公告弹窗](docs/screenshot-messages.png)
 ![手机端](docs/screenshot-mobile.png)
 
-更多截图（星图 / 网站 / 公告 / 深色 / 英文 / 手机端）在 [`docs/`](docs/)。
+更多截图（深色 / 英文 / 手机端 / 公告弹窗）在 [`docs/`](docs/)。
 
 ## 快速开始
 
