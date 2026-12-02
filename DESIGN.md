@@ -1,6 +1,6 @@
 # DESIGN.md
 
-Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态二进制，容器里跑，数据目录即全部状态。
+Scope Status 的设计：服务与网站状态看板。单文件静态二进制，容器里跑，数据目录即全部状态。
 
 ## 1. 部署
 
@@ -39,18 +39,17 @@ Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态�
 
 ## 2. 页面
 
-四个标签页，顶栏常驻：标题、SSE 状态、语言切换、主题切换、刷新、重载配置（窄屏收进 `⋯` 菜单）。
+三个标签页，顶栏常驻：标题、SSE 状态、语言切换、主题切换、刷新、重载配置（窄屏收进 `⋯` 菜单）。
 另有一个独立入口 `/auth`：认证页。
 
 | 标签页 | 内容                                                               |
 | ------ | ------------------------------------------------------------------ |
-| 状态   | 内网条目：一行一个，地址、延迟、连通性；按 `category` 分组，可折叠 |
 | 服务   | 游戏服 / 站点后端：按 `protocol` 探测；`connect_cmd` 可复制        |
 | 网站   | 链接：站点图标 + 名字可点开；显示 HTTP 状态                        |
 | 消息   | 文本与附件；不分类型，进站的人都能看；按时间戳倒序；标签上带未读数    |
 
-- 每页顶部一条概况栏（总数 / 在线 / 离线，消息页是总数 / 最近消息），四个页高度一致，
-  切换标签不抖。
+- 每页顶部一条概况栏（服务 / 网站是总数、在线、离线与本轮探测耗时，消息页是总数 / 最近消息），
+  三个页高度一致，切换标签不抖。
 - 进站先查会话：本地有会话就直接进主站（失效了主站会 401 把人送回 `/auth`），没有就去 `/auth`。
   认证页把原始 `AUTH_TOKEN` 交给 `POST /api/auth`，换回一条会话 token 存进 `localStorage`，再回首页；
   原始 token 不留浏览器。认证步骤至少 1 秒加一段随机抖动，这期间按钮是「校验中…」。
@@ -109,7 +108,7 @@ Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态�
 | `GET`        | `/readyz?token=`                        | 依赖就绪（配置已载入、数据目录可写）才 `200`，记一条审计日志 |
 | `GET`        | `/`、`/auth` 及其余路径                 | 内嵌前端产物；`/auth` 映射到 `auth.html`；未知 `/api/*` 回 `404` JSON |
 
-`POST /api/reload` 成功时回 `{ok, message, peers, services, links, reloadCount, sourcePath, snapshot}`：
+`POST /api/reload` 成功时回 `{ok, message, services, links, reloadCount, sourcePath, snapshot}`：
 `message` 是服务端按 `Accept-Language` 渲染好的一句提示，`snapshot` 就是下面那份快照（`reused: false`）。
 失败时回 `500`，`detail` 就是配置校验的报错原文，旧配置继续生效。
 
@@ -121,38 +120,11 @@ Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态�
 ```json
 {
   "title": "Scope Status",
-  "method": "icmp",
   "generatedAt": "2026-10-12T23:35:03+08:00",
   "durationMs": 412.5,
   "reloadable": true,
   "reloadCount": 0,
   "streamInterval": 5,
-  "summary": { "total": 3, "online": 2, "offline": 1 },
-  "groups": [
-    {
-      "id": "friend", "label": "朋友", "order": 10, "total": 1, "online": 1,
-      "peers": [
-        {
-          "name": "小明", "note": null, "kind": "friend", "online": true, "latencyMs": 12.4,
-          "addresses": [
-            { "address": "10.0.0.2", "status": "up", "latencyMs": 12.4, "detail": null, "method": "icmp" }
-          ],
-          "properties": { "面板账号": "example-pass" }
-        }
-      ]
-    }
-  ],
-  "peers": [
-    {
-      "name": "小明", "note": null, "kind": "friend", "online": true, "latencyMs": 12.4,
-      "addresses": [], "properties": { "面板账号": "example-pass" }
-    },
-    {
-      "name": "云服务器-0", "note": null, "kind": "cloud", "online": true, "latencyMs": 7.1,
-      "core": true, "private": ["10.0.0.1"], "public": ["203.0.113.10"], "wgPeers": ["云服务器-1"],
-      "addresses": [], "properties": {}
-    }
-  ],
   "services": [
     {
       "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
@@ -161,7 +133,19 @@ Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态�
       "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
     }
   ],
-  "servicesGroups": [],
+  "servicesGroups": [
+    {
+      "id": "server", "label": "服务器", "order": 20, "total": 1, "online": 1,
+      "services": [
+        {
+          "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
+          "protocol": "a2s", "connectCmd": "mc 10.0.0.9", "category": "server",
+          "properties": {}, "online": true, "latencyMs": 8.1,
+          "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
+        }
+      ]
+    }
+  ],
   "servicesSummary": { "total": 1, "online": 1, "offline": 0 },
   "links": [
     {
@@ -174,15 +158,11 @@ Scope Status 的设计：内网 WireGuard 连通状态看板。单文件静态�
 }
 ```
 
-- `peers` 是扁平的全量列表（`peers:` 块和 `cloud_servers:` 块解析完并在一起），`groups` 是按分好组的
-  同一批对象；`services` / `servicesGroups` 同理。
-- `kind` 只有三个值：`friend` / `server`（配置里写）/ `cloud`（来自 `cloud_servers` 块）。
-  `core` / `private` / `public` / `wgPeers` 只有 `kind = cloud` 才有，其余条目不会出现这些键。
-  `wgPeers` 是服务端按 `core` 推出来的（主干 ↔ 其余每一台，两边都给对端名字），配置里不用写。
+- `services` 是扁平的全量列表，`servicesGroups` 是按 `category` 分好组的同一批对象。
 - 网站图标（`faviconUrl`）**异步**抓：`For` 只读缓存，未命中就丢给后台（同 origin 只抓一次），
   所以某一帧里它可能是 `null`，下一帧补上——抓图标最慢要十几秒，不能挂在探测的关键路径上。
-- `status` 只有 `up` / `down`；判不出结论（没有 `ping`、域名解析不了）时整个探测报错，
-  不编状态：`/api/status?force=1` 会回 `500`（`detail` 是原因），SSE 循环则记一条带文案键的日志后终止。
+- `status` 只有 `up` / `down`；判不出结论（域名解析不了）时整个探测报错，
+  不编状态：`/api/status?force=1` 会回 `500`（`detail` 是原因），SSE 循环记一条带文案键的日志后继续下一轮。
 
 ### 3.2. SSE
 
@@ -211,52 +191,26 @@ data: {…快照，多一个 "reused": false…}
 这份文件是本机手写的，里面通常有密码，所以整个数据目录都不入库；入库的只有 `source.example.yaml` 这份示例。
 路径固定成 `DATA_DIR` 根下的 `source.yaml`，名字不再是可配置项。
 
-顶层 mapping，五块：`cloud_servers` / `peers` / `services` / `links`（`probe`、`title` 可选）。
-顶层直接写数组等价于 `peers`。字符串字段一律要求非空，类型不对就报错，不猜、不转换；字段名只有表里这一种
-写法，不认别名（历史别名一律删掉，不做向后兼容）。分组不用声明：`peers` 按 `kind` 走内置名字
-（朋友 / 服务器），`cloud_servers` 固定进「云服务器」，`services` 用 `category`（没写就是内置「服务」）。
+顶层 mapping，两块：`services` / `links`（`probe`、`title` 可选）。字符串字段一律要求非空，类型不对就报错，
+不猜、不转换；字段名只有表里这一种写法，不认别名（历史别名一律删掉，不做向后兼容）。
+分组不用声明：`services` 用 `category`（没写就是内置「服务」）。
 
-| 字段            | 适用     | 约束                                                                       |
-| --------------- | -------- | -------------------------------------------------------------------------- |
-| `name`          | peers / cloud_servers / services / links | 非空字符串，同一页内不要求唯一                |
-| `kind`          | peers    | **必填**，`friend` 或 `server`；决定图标与分组                             |
-| `addresses`     | peers    | 非空数组，每项 IP 或域名（可带 `:端口`），去重                             |
-| `note`          | peers / cloud_servers | 备注                                                             |
-| `properties`    | 四者     | 名称 → 值的映射，按书写顺序展示；值可以是数字、布尔                        |
-| `private`       | cloud_servers | 隧道内地址数组，可写多个；和 `public` 至少要有一个                      |
-| `public`        | cloud_servers | 公网入口地址数组，可写多个                                             |
-| `core`          | cloud_servers | 布尔；`true` = WG 主干，整个文件最多一个；WG 链路按它推：主干 ↔ 其余每一台 |
-| `category`      | services | 分组名（转小写、空格转 `-`）；不写就进内置「服务」组                       |
-| `host` `port`   | services | `host` 非空；`port` 1–65535                                                |
-| `protocol`      | services | `tcp` / `a2s` / `q3` / `udp`（`udp` 必须配 `payload`，十六进制）             |
-| `connect_cmd`   | services | 可复制的连接命令                                                           |
-| `url`           | links    | `http(s)://` 开头的完整地址                                                |
-| `probe_url`     | links    | 探测地址；不写就探 `url`                                                   |
-| `expect_status` | links    | 视为「通」的 HTTP 状态码，默认 `200`                                       |
-| `probe`         | 顶层     | `method`（`icmp`/`tcp`/`http`）、`timeout`、`port`、`concurrency`、`count` |
+| 字段            | 适用             | 约束                                                                       |
+| --------------- | ---------------- | -------------------------------------------------------------------------- |
+| `name`          | services / links | 非空字符串，同一页内不要求唯一                                             |
+| `properties`    | services / links | 名称 → 值的映射，按书写顺序展示；值可以是数字、布尔                        |
+| `category`      | services         | 分组名（转小写、空格转 `-`）；不写就进内置「服务」组                       |
+| `host` `port`   | services         | `host` 非空；`port` 1–65535                                                |
+| `protocol`      | services         | `tcp` / `a2s` / `q3` / `udp`（`udp` 必须配 `payload`，十六进制）             |
+| `connect_cmd`   | services         | 可复制的连接命令                                                           |
+| `url`           | links            | `http(s)://` 开头的完整地址                                                |
+| `probe_url`     | links            | 探测地址；不写就探 `url`                                                   |
+| `expect_status` | links            | 视为「通」的 HTTP 状态码，默认 `200`                                       |
+| `probe`         | 顶层             | `timeout`（秒）、`concurrency`                                              |
 
-`cloud_servers` 里的条目解析完会**并进 `peers` 列表**（`kind = cloud`），所以探测、分组、摘要、
-表格、拓扑图都走同一条路；`private` + `public` 两个数组拼起来就是它的待探测地址。
+探测方式由条目自己决定：服务看 `protocol`，网站固定走 HTTP；不再有全局的 `probe.method`。
 
-### 4.2. 拓扑图
-
-状态页最上面是一张从 `peers` 现算的 SVG（前端算，后端不掺和），分两层：
-
-- **中继基建**：一个容器，里面只摆 `kind = cloud` 的条目（也就是 `cloud_servers` 块）。
-  相连的两台之间牵金色双线：链路由后端按 `core` 推好（主干 ↔ 其余每一台，两边都给 `wgPeers`），
-  前端只做无向去重，不臆造。
-- **接入节点**：其余条目用双箭头接进容器（服务器类的接上边缘、朋友等接下边缘），
-  箭头颜色 = 该条目各地址的汇总状态（全通绿、部分通金、全断红虚线）。
-
-`core: true` 的那台会画得更大：虚线底色板 + 更粗的描边 + 「核心中继」徽标 + 一行 `WG 主干 → …`。
-类型图标按 `kind` 走（人 / 机架 / 云朵），子网配色按 /24 前缀分配。
-配色与文案都跟着主题和语言走。
-
-图放在一个**画布**里，不跟着正文列宽把字缩小：默认按「适应宽度」显示（约 81%），
-滚轮或 `+` / `−` 缩放（50%–400%），按住拖动平移，双击或「复位」回到适应宽度；
-滚轮已经缩到最小还继续往下滚时不再拦截，让页面正常滚动。窄屏最少按 55% 画，宁可横向拖也不缩成蚂蚁。
-
-### 4.3. `DATA_DIR/messages`
+### 4.2. `DATA_DIR/messages`
 
 盘上只有两样东西，不分消息类型：
 
@@ -287,7 +241,7 @@ data: {…快照，多一个 "reused": false…}
   `Authorization: Bearer <token>`。空值拒绝启动，不提供默认值——没设就等于把接口敞开。
 - **内存里只有原始 token 的摘要**：启动时读进来的 token 立刻过 Argon2id（`m=19 MiB, t=2, p=1`，盐随机，PHC 串），
   明文那份随 `loadEnv` 返回一起不可达，`api.Options` 里只有摘要。三个密钥（`AUTH_TOKEN` / `SESSION_SIGNING_KEY` /
-  `READYZ_TOKEN`）读完一律 `os.Unsetenv`：进程自己的环境表里不再有它们，`ping` 这类子进程也就继承不到。
+  `READYZ_TOKEN`）读完一律 `os.Unsetenv`：进程自己的环境表里不再有它们。
   注意这只挡住"子进程继承"，挡不住"同 uid 进程读父进程的 `/proc/<pid>/environ`"——内核里那份原始 exec 环境块还在，
   真要不留痕只能让密钥不进环境变量（Secret 挂成文件 + `*_FILE` 读一次）。每个请求把请求头里那份 token 用同一个盐再散一遍，`crypto/subtle` 恒定时间比较
   （一次约 30 ms、19 MiB，同并发最多 4 个哈希在算）。
