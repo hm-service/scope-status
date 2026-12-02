@@ -13,7 +13,6 @@ import { formatTime, shortStamp, tickNow } from './utils/time'
 // 固定 30 秒既扛不住 STREAM_INTERVAL=60，也扛不住探测连轮失败时长时间没有 snapshot。
 const STREAM_SILENCE_FLOOR_MS = 45000
 const STREAM_SILENCE_MIN_FRAMES = 3
-const TOPOLOGY_STORAGE_KEY = 'scope-status-topology'
 // 读到哪儿的记号：所有消息里最近一次活动的 Unix 毫秒
 const MESSAGES_READ_KEY = 'scope-status-messages-read'
 
@@ -50,7 +49,6 @@ export const state = reactive({
   theme: 'light' as Theme,
   tab: 'network' as TabId,
   menuOpen: false,
-  topologyOpen: storedTopologyOpen(),
   snapshot: null as Snapshot | null,
   messages: [] as Message[],
   // 消息那屏最近一次活动的时刻（服务端给的 summary.latestAt），以及没读过的条数
@@ -222,25 +220,6 @@ export function switchTab(tabId: string): void {
   }
   // 切到消息就算读过了；切走就算一次未读
   void refreshUnread()
-}
-
-/** 拓扑图默认展开；用户折过一次以后记住。 */
-function storedTopologyOpen(): boolean {
-  try {
-    const saved = localStorage.getItem(TOPOLOGY_STORAGE_KEY)
-    return saved === null ? true : saved === 'open'
-  } catch {
-    return true
-  }
-}
-
-export function toggleTopology(): void {
-  state.topologyOpen = !state.topologyOpen
-  try {
-    localStorage.setItem(TOPOLOGY_STORAGE_KEY, state.topologyOpen ? 'open' : 'closed')
-  } catch {
-    /* 存不下也照常切 */
-  }
 }
 
 export function toggleMenu(): void {

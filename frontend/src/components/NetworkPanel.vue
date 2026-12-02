@@ -2,7 +2,6 @@
 import { t, type I18nKey } from '../i18n'
 import { peerRowsShown, groups, snapshotMissing, state } from '../store'
 import PeerRow from './PeerRow.vue'
-import TopologyGraph from './TopologyGraph.vue'
 import GroupSection from './GroupSection.vue'
 
 const peerColumns: I18nKey[] = ['columns.device', 'columns.status', 'columns.minLatency', 'columns.addressLatency']
@@ -10,7 +9,6 @@ const peerColumns: I18nKey[] = ['columns.device', 'columns.status', 'columns.min
 
 <template>
   <section class="panel" id="panel-network" :hidden="state.tab !== 'network'">
-    <TopologyGraph />
     <div class="groups" id="groups">
       <GroupSection
         v-for="group in groups"
