@@ -59,7 +59,7 @@ const en: Record<I18nKey, string> = {
   'columns.status': 'Status',
   'columns.name': 'Name',
   'columns.latency': 'Latency',
-  'columns.command': 'Connect command',
+  'columns.command': 'Fast copy',
   'columns.address': 'Address',
 
   'group.toggle': 'Click to collapse / expand this group',
@@ -74,7 +74,7 @@ const en: Record<I18nKey, string> = {
   'props.toggle': 'Click to expand / collapse properties',
   'props.copyTitle': 'Copy {name}',
 
-  'services.copyCmd': 'Copy connect command',
+  'services.copyCmd': 'Copy',
 
   'links.open': 'Open',
   'links.probe': 'probe: {probeUrl}',

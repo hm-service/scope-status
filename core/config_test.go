@@ -30,7 +30,7 @@ services:
     host: mc.example.com
     port: 25565
     protocol: a2s
-    connect_cmd: mc mc.example.com
+    fast_copy: mc mc.example.com
     properties:
       版本: 1.20
 links:
@@ -48,7 +48,7 @@ links:
 	if source.Probe.Timeout != 1500*time.Millisecond || source.Probe.Concurrency != 2 {
 		t.Fatalf("probe 解析不对：%+v", source.Probe)
 	}
-	if len(source.Services) != 1 || source.Services[0].Protocol != ProtocolA2S || source.Services[0].ConnectCmd == nil {
+	if len(source.Services) != 1 || source.Services[0].Protocol != ProtocolA2S || source.Services[0].FastCopy == nil {
 		t.Fatalf("services 解析不对：%+v", source.Services)
 	}
 	if source.Services[0].Category != ServiceCategory {
@@ -215,7 +215,7 @@ services:
     host: 10.0.0.9
     port: 25565
     protocol: tcp
-    connectCmd: mc 10.0.0.9
+    fastCopy: mc 10.0.0.9
 `))
 	if err != nil {
 		t.Fatalf("解析失败：%v", err)
@@ -223,8 +223,8 @@ services:
 	if len(source.Links) != 1 || source.Links[0].ProbeURL != nil || source.Links[0].ExpectStatus != 200 {
 		t.Fatalf("probeUrl / expectStatus 这两个别名不该被认：%+v", source.Links)
 	}
-	if len(source.Services) != 1 || source.Services[0].ConnectCmd != nil {
-		t.Fatalf("connectCmd 这个别名不该被认：%+v", source.Services)
+	if len(source.Services) != 1 || source.Services[0].FastCopy != nil {
+		t.Fatalf("fastCopy 这个别名不该被认：%+v", source.Services)
 	}
 
 	// categories 块也取消了：写了也不再认（用 category 分组）

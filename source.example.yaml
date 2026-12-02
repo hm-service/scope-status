@@ -16,7 +16,7 @@ services:
     port: 27015
     protocol: a2s
     category: 游戏服务器
-    connect_cmd: connect 10.0.0.9:27015
+    fast_copy: connect 10.0.0.9:27015
     properties:
       版本: 1.6
   - name: 竞技服

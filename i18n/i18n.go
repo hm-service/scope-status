@@ -47,7 +47,7 @@ const (
 	KeyConfigServicePayload        Key = "config.error.service-payload"
 	KeyConfigServicePayloadMissing Key = "config.error.service-payload-missing"
 	KeyConfigServicePayloadUnused  Key = "config.error.service-payload-unused"
-	KeyConfigServiceConnectCmd     Key = "config.error.service-connect-cmd"
+	KeyConfigServiceFastCopy       Key = "config.error.service-fast-copy"
 	KeyConfigLinksNotList          Key = "config.error.links-not-list"
 	KeyConfigLinkNotObject         Key = "config.error.link-not-object"
 	KeyConfigLinkName              Key = "config.error.link-name"
@@ -164,7 +164,7 @@ var zh = map[Key]string{
 	KeyConfigServicePort:           "服务 %s 的 port 必须是整数",
 	KeyConfigServicePortRange:      "服务 %s 的 port 超出 1-65535",
 	KeyConfigServiceProtocol:       "服务 %s 的 protocol 只支持 udp / tcp / a2s / q3，收到 %s",
-	KeyConfigServiceConnectCmd:     "服务 %s 的 connect_cmd 必须是字符串",
+	KeyConfigServiceFastCopy:       "服务 %s 的 fast_copy 必须是字符串",
 	KeyConfigServicePayload:        "服务 %s 的 payload 必须是十六进制字节（可以空格分隔）",
 	KeyConfigServicePayloadMissing: "服务 %s 是 udp 协议，必须写 payload：UDP 没有握手，空包发过去谁都不会答",
 	KeyConfigServicePayloadUnused:  "服务 %s 的协议是 %s，自带查询载荷，不要写 payload",
@@ -272,7 +272,7 @@ var en = map[Key]string{
 	KeyConfigServicePort:           "port of service %s must be an integer",
 	KeyConfigServicePortRange:      "port of service %s is out of 1-65535",
 	KeyConfigServiceProtocol:       "protocol of service %s must be udp / tcp / a2s / q3, got %s",
-	KeyConfigServiceConnectCmd:     "connect_cmd of service %s must be a string",
+	KeyConfigServiceFastCopy:       "fast_copy of service %s must be a string",
 	KeyConfigServicePayload:        "payload of service %s must be hex bytes (spaces allowed)",
 	KeyConfigServicePayloadMissing: "service %s uses udp, payload is required: UDP has no handshake and nobody answers an empty datagram",
 	KeyConfigServicePayloadUnused:  "service %s uses protocol %s which carries its own query, drop payload",

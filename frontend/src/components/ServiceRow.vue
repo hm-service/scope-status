@@ -72,9 +72,9 @@ function onKeydown(event: KeyboardEvent): void {
         <span class="latency-label">{{ t('row.minLatency') }}</span>
       </span>
       <span class="cell cmd-cell">
-        <template v-if="service.connectCmd">
-          <code class="connect-cmd" :title="service.detail || ''">{{ service.connectCmd }}</code>
-          <CopyButton :text="service.connectCmd" :title="t('services.copyCmd')" />
+        <template v-if="service.fastCopy">
+          <code class="connect-cmd" :title="service.detail || ''">{{ service.fastCopy }}</code>
+          <CopyButton :text="service.fastCopy" :title="t('services.copyCmd')" />
         </template>
       </span>
     </div>

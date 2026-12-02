@@ -21,7 +21,7 @@
 
 | 标签页 | 内容 |
 | --- | --- |
-| 服务 | 游戏服 / 站点后端：按 `protocol`（`tcp` / `a2s` / `q3` / `udp` + `payload`）探测；`connect_cmd` 可复制 |
+| 服务 | 游戏服 / 站点后端：按 `protocol`（`tcp` / `a2s` / `q3` / `udp` + `payload`）探测；`fast_copy` 可复制 |
 | 网站 | 链接：站点图标 + 名字可点开，显示 HTTP 状态与延迟（图标异步抓，慢站点不拖累探测） |
 | 消息 | 文本与附件；不分类型，进站的人都能看、都能改；按时间戳倒序 |
 
@@ -99,7 +99,7 @@ services:
     port: 27015
     protocol: a2s           # a2s = Source 引擎的 A2S_INFO 查询
     category: 游戏服务器     # 只影响分组，不写就进内置「服务」组
-    connect_cmd: connect 10.0.0.9:27015
+    fast_copy: connect 10.0.0.9:27015
     properties:            # 「名称: 值」的映射，按书写顺序展示
       版本: 1.6
   - name: 竞技服

@@ -131,7 +131,7 @@ type Service struct {
 	Host       string
 	Port       int
 	Protocol   string
-	ConnectCmd *string
+	FastCopy   *string
 	Category   string
 	Properties Properties
 	Index      int
@@ -399,13 +399,13 @@ func parseServices(node *yaml.Node) ([]Service, error) {
 		} else if service.Protocol == ProtocolUDP {
 			return nil, ConfigError(i18n.KeyConfigServicePayloadMissing, name)
 		}
-		if cmdNode := pairs.get("connect_cmd"); cmdNode != nil {
-			cmd, err := wantString(cmdNode, i18n.KeyConfigServiceConnectCmd, name)
+		if copyNode := pairs.get("fast_copy"); copyNode != nil {
+			value, err := wantString(copyNode, i18n.KeyConfigServiceFastCopy, name)
 			if err != nil {
 				return nil, err
 			}
-			if trimmed := strings.TrimSpace(cmd); trimmed != "" {
-				service.ConnectCmd = &trimmed
+			if trimmed := strings.TrimSpace(value); trimmed != "" {
+				service.FastCopy = &trimmed
 			}
 		}
 		if categoryNode := pairs.get("category"); categoryNode != nil {

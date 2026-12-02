@@ -44,7 +44,7 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
 
 | 标签页 | 内容                                                               |
 | ------ | ------------------------------------------------------------------ |
-| 服务   | 游戏服 / 站点后端：按 `protocol` 探测；`connect_cmd` 可复制        |
+| 服务   | 游戏服 / 站点后端：按 `protocol` 探测；`fast_copy` 可复制        |
 | 网站   | 链接：站点图标 + 名字可点开；显示 HTTP 状态                        |
 | 消息   | 文本与附件；不分类型，进站的人都能看；按时间戳倒序；标签上带未读数    |
 
@@ -128,7 +128,7 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
   "services": [
     {
       "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
-      "protocol": "a2s", "connectCmd": "mc 10.0.0.9", "category": "server",
+      "protocol": "a2s", "fastCopy": "mc 10.0.0.9", "category": "server",
       "properties": {}, "online": true, "latencyMs": 8.1,
       "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
     }
@@ -139,7 +139,7 @@ Scope Status 的设计：服务与网站状态看板。单文件静态二进制�
       "services": [
         {
           "name": "MC 服务器", "host": "10.0.0.9", "port": 25565, "address": "10.0.0.9:25565",
-          "protocol": "a2s", "connectCmd": "mc 10.0.0.9", "category": "server",
+          "protocol": "a2s", "fastCopy": "mc 10.0.0.9", "category": "server",
           "properties": {}, "online": true, "latencyMs": 8.1,
           "detail": "A2S_INFO 有回应", "method": "a2s", "status": "up"
         }
@@ -202,7 +202,7 @@ data: {…快照，多一个 "reused": false…}
 | `category`      | services         | 分组名（转小写、空格转 `-`）；不写就进内置「服务」组                       |
 | `host` `port`   | services         | `host` 非空；`port` 1–65535                                                |
 | `protocol`      | services         | `tcp` / `a2s` / `q3` / `udp`（`udp` 必须配 `payload`，十六进制）             |
-| `connect_cmd`   | services         | 可复制的连接命令                                                           |
+| `fast_copy`     | services         | 可复制的内容（连接命令、地址等）                                                           |
 | `url`           | links            | `http(s)://` 开头的完整地址                                                |
 | `probe_url`     | links            | 探测地址；不写就探 `url`                                                   |
 | `expect_status` | links            | 视为「通」的 HTTP 状态码，默认 `200`                                       |

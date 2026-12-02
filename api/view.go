@@ -13,7 +13,7 @@ type serviceView struct {
 	Port       int             `json:"port"`
 	Address    string          `json:"address"`
 	Protocol   string          `json:"protocol"`
-	ConnectCmd *string         `json:"connectCmd"`
+	FastCopy   *string         `json:"fastCopy"`
 	Category   string          `json:"category"`
 	Properties core.Properties `json:"properties"`
 	Online     bool            `json:"online"`
@@ -70,7 +70,7 @@ func SnapshotView(snapshot *core.Snapshot, lang i18n.Lang, reused bool) any {
 			Port:       service.Service.Port,
 			Address:    service.Service.Endpoint(),
 			Protocol:   service.Service.Protocol,
-			ConnectCmd: service.Service.ConnectCmd,
+			FastCopy:   service.Service.FastCopy,
 			Category:   service.Service.Category,
 			Properties: service.Service.Properties,
 			Online:     service.Online,

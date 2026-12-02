@@ -57,7 +57,7 @@ const zh = {
   'columns.status': '状态',
   'columns.name': '名称',
   'columns.latency': '延迟',
-  'columns.command': '连接命令',
+  'columns.command': '快速复制',
   'columns.address': '地址',
 
   'group.toggle': '点击折叠 / 展开这个分组',
@@ -72,7 +72,7 @@ const zh = {
   'props.toggle': '点击展开 / 收起属性',
   'props.copyTitle': '复制 {name}',
 
-  'services.copyCmd': '复制连接命令',
+  'services.copyCmd': '复制',
 
   'links.open': '打开',
   'links.probe': '探测：{probeUrl}',

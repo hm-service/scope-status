@@ -15,7 +15,7 @@ export interface Service {
   port?: number
   address: string
   protocol: string
-  connectCmd?: string | null
+  fastCopy?: string | null
   category?: string
   properties?: PropertyMap
   online: boolean
